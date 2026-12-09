@@ -165,8 +165,8 @@ function hint(): string {
   const needV = c.minB / (r.p.Vmax * 1000) * Vmax; // litres of 1 M feed needed at full conversion
   if (game.heaterTripped) return 'The mantle overheated and tripped. Let it cool below 150 °C, then acknowledge (Mute 8 / A).';
   if (r.rates.Fspill > 0) return 'Overflowing! Pull <b>Fader 1</b> down.';
-  if (game.contractsDone === 0 && V < 0.02 && game.ctl.pump < 0.05)
-    return `Push <b>Fader 1</b> (or <kbd>↑</kbd>) to pump feed into the flask. This order needs at least ~${needV.toFixed(2)} L of feed.`;
+  if (V < 0.02 && game.ctl.pump < 0.05)
+    return `${game.output > 1 ? 'Heater is on with an empty flask (watch the mantle temperature!). ' : ''}Push <b>Fader 1</b> (or <kbd>↑</kbd>) to pump feed into the flask. This order needs at least ~${needV.toFixed(2)} L of feed.`;
   if (V < needV * 1.03 && game.ctl.pump > 0) return `Filling… aim for about ${(needV * 1.1).toFixed(2)} L (a little extra covers incomplete conversion).`;
   if (game.ctl.pump > 0 && V >= needV * 1.03) return 'Enough feed. Pull <b>Fader 1</b> down before the flask overflows.';
   if (game.output < 1 && r.T_C < 45 && V > 0.05) return 'Turn <b>Knob 1A</b> (or <kbd>→</kbd>) to heat. Hotter is faster, but above ~70 °C the side reaction eats your purity.';
