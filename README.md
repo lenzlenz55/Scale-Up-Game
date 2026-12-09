@@ -13,8 +13,8 @@ exchangers, filtration, distillation and finally whole integrated plants.
 
 ```bash
 # once: install Node.js 20+ (e.g. `brew install node`)
-git clone https://github.com/lenzlenz55/scale-up.git
-cd scale-up
+git clone https://github.com/lenzlenz55/Scale-Up-Game.git
+cd Scale-Up-Game
 npm install
 npm run dev        # then open the printed http://localhost:5173 in Chrome
 ```
