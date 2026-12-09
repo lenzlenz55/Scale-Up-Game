@@ -52,3 +52,12 @@ button.learn.active { background:var(--warn); color:#000; }
 .contract .ok { color:var(--acc); } .contract .no { color:var(--warn); }
 .midilast { font-size:11px; color:var(--mut); margin-top:6px; }
 kbd { background:#223042; border-radius:3px; padding:0 4px; font-size:11px; }
+.dialogue { display:flex; gap:14px; align-items:flex-start; background:#1a2330; border:1px solid #33465c; border-radius:12px; padding:12px 16px; min-height:84px; }
+.dialogue.ask { border-color:#f2a93b; box-shadow:0 0 0 1px #f2a93b55; }
+.avatar { flex:none; width:56px; height:56px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:18px; color:#111; }
+.dialogue .who { font-size:12px; color:var(--mut); } .dialogue .who b { color:var(--fg); }
+.dialogue .text { font-size:16px; margin:2px 0 8px; }
+.dialogue button { font-size:14px; padding:6px 14px; }
+footer { padding:6px 18px 14px; font-size:12px; color:var(--mut); }
+main { grid-template-columns: minmax(520px, 1.6fr) minmax(300px, 0.8fr); }
+.controls { grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); }

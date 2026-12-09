@@ -1,6 +1,5 @@
 import { BenchReactor, IX } from '../sim/units/BenchReactor';
 import { PID, OnOff } from '../sim/control/PID';
-import { AlarmManager } from './alarms';
 import { UPGRADES, reactorParams, upgradeCost, type Owned, type UpgradeId } from './equipment';
 import { makeContract, settle, COSTS, type Contract, type Settlement } from './contracts';
 
@@ -29,16 +28,15 @@ export class Game {
   contractsDone = 0;
   bestProfit = 0;
   totalEarned = 0;
+  story = 0; // index into the dialogue script
+  shopUnlocked = false;
   t = 0; // sim seconds
   speedIdx = 3;
   paused = false;
   reactor: BenchReactor;
   contract: Contract;
-  contractStart = 0;
   ctl: Controls = { pump: 0, heater: 0, setpoint: 60, stir: 0.5, kp: 0.5, ti: 0.5, td: 0, heaterOn: true, auto: false };
-  heaterTripped = false;
   output = 0; // % actually sent to heater
-  alarms = new AlarmManager();
   trend: TrendPoint[] = [];
   lastSettlement: Settlement | null = null;
   log: string[] = [];
@@ -47,15 +45,12 @@ export class Game {
   private onoff = new OnOff();
   private ctlTimer = 0;
   private trendTimer = 0;
-  private spilledFlag = false;
-  private chargedTrip = false;
   onEvent?: (msg: string, kind?: 'good' | 'bad' | 'info') => void;
 
   constructor() {
     this.load();
     this.reactor = new BenchReactor(reactorParams(this.owned));
     this.contract = makeContract(this.contractsDone, this.reactor.p.Vmax);
-    this.alarms.onRaise = (id) => this.onEvent?.(`ALARM ${id}`, 'bad');
   }
 
   get speed() { return SPEEDS[this.speedIdx]; }
@@ -90,7 +85,6 @@ export class Game {
       this.reactor.step(this.t, h);
       this.t += h;
       remaining -= h;
-      this.checkAlarms();
       this.trendTimer += h;
       if (this.trendTimer >= 2) { this.trendTimer = 0; this.pushTrend(); }
     }
@@ -112,40 +106,8 @@ export class Game {
       } else {
         out = this.ctl.heater * 100;
       }
-      if (!this.ctl.heaterOn || this.heaterTripped) out = 0;
+      if (!this.ctl.heaterOn) out = 0;
       this.output = out;
-    }
-  }
-
-  private checkAlarms() {
-    const r = this.reactor;
-    const a = this.alarms;
-    const Th = r.Th_C;
-    if (Th > 250 && !this.heaterTripped) {
-      this.heaterTripped = true;
-      if (!this.chargedTrip) { this.money -= COSTS.heaterTrip; this.chargedTrip = true; }
-      this.onEvent?.(`Mantle tripped at ${Th.toFixed(0)} °C. Fuse costs €${COSTS.heaterTrip}. Ack the alarm once it cools below 150 °C.`, 'bad');
-    }
-    a.set('TAHH_HTR', this.heaterTripped, this.t);
-    a.set('TAH', r.T_C > 90 && !r.rates.boiling, this.t);
-    a.set('BOIL', r.rates.boiling, this.t);
-    const lvl = r.x[IX.V] / r.p.Vmax;
-    a.set('LAH', lvl > 0.95 && lvl < 0.9999, this.t);
-    const spilling = r.rates.Fspill > 0;
-    a.set('LAHH', spilling, this.t);
-    if (spilling && !this.spilledFlag) { this.money -= COSTS.spill; this.onEvent?.(`Spill! Cleanup costs €${COSTS.spill}.`, 'bad'); }
-    this.spilledFlag = spilling;
-    a.set('DRY', this.output > 5 && r.rates.phi < 0.5, this.t);
-  }
-
-  ack() {
-    this.alarms.ackAll();
-    if (this.heaterTripped && this.reactor.Th_C < 150) {
-      this.heaterTripped = false;
-      this.chargedTrip = false;
-      this.alarms.set('TAHH_HTR', false, this.t);
-      this.alarms.ackAll();
-      this.onEvent?.('Heater interlock reset.', 'info');
     }
   }
 
@@ -155,8 +117,6 @@ export class Game {
     if (this.trend.length > 600) this.trend.shift();
   }
 
-  get elapsed() { return this.t - this.contractStart; }
-
   get meetsSpec() {
     const r = this.reactor;
     return r.x[IX.nB] >= this.contract.minB && r.purity >= this.contract.minPurity;
@@ -165,7 +125,7 @@ export class Game {
   sell(): Settlement | null {
     const r = this.reactor;
     if (r.V_L < 0.01) { this.onEvent?.('Nothing in the flask to sell.', 'info'); return null; }
-    const s = settle(this.contract, r.x[IX.nB], r.purity, r.x[IX.nFed], r.x[IX.Eel], this.elapsed);
+    const s = settle(this.contract, r.x[IX.nB], r.purity, r.x[IX.nFed], r.x[IX.Eel]);
     this.money += s.profit;
     this.totalEarned += Math.max(0, s.profit);
     if (s.onSpec) { this.contractsDone++; this.bestProfit = Math.max(this.bestProfit, s.profit); }
@@ -187,7 +147,6 @@ export class Game {
 
   newContract() {
     this.contract = makeContract(this.contractsDone, this.reactor.p.Vmax);
-    this.contractStart = this.t;
   }
 
   buy(id: UpgradeId): boolean {
@@ -210,7 +169,7 @@ export class Game {
   }
 
   save() {
-    const data = { money: this.money, owned: this.owned, contractsDone: this.contractsDone, bestProfit: this.bestProfit, totalEarned: this.totalEarned, savedAt: Date.now() };
+    const data = { money: this.money, owned: this.owned, contractsDone: this.contractsDone, bestProfit: this.bestProfit, totalEarned: this.totalEarned, story: this.story, shopUnlocked: this.shopUnlocked, savedAt: Date.now() };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* private mode */ }
   }
 
@@ -225,6 +184,8 @@ export class Game {
       this.contractsDone = d.contractsDone ?? 0;
       this.bestProfit = d.bestProfit ?? 0;
       this.totalEarned = d.totalEarned ?? 0;
+      this.story = d.story ?? 0;
+      this.shopUnlocked = d.shopUnlocked ?? false;
       const away = Math.min(2 * 3600, Math.max(0, (Date.now() - (d.savedAt ?? Date.now())) / 1000));
       this.offlineEarnings = this.techRate * away * 0.5;
       this.money += this.offlineEarnings;

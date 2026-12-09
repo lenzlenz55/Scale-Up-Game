@@ -48,14 +48,13 @@ export class ReactorView {
     ctx.beginPath(); ctx.roundRect(bx, by, 60, 110, 8); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(70,130,230,0.8)'; ctx.fillRect(bx + 4, by + 25, 52, 81);
     ctx.fillStyle = '#cfe'; ctx.font = '11px system-ui'; ctx.fillText('Feed A', bx + 8, by + 18);
-    ctx.fillText('1 mol/L', bx + 8, by + 60);
-    // pump head
+        // pump head
     const px = bx + 30, py = by + 150;
     ctx.strokeStyle = '#9ab'; ctx.beginPath(); ctx.arc(px, py, 16, 0, Math.PI * 2); ctx.stroke();
     ctx.save(); ctx.translate(px, py); ctx.rotate(g.t * g.ctl.pump * 4);
     for (let k = 0; k < 3; k++) { ctx.rotate((2 * Math.PI) / 3); ctx.fillStyle = '#9ab'; ctx.fillRect(8, -3, 7, 6); }
     ctx.restore();
-    ctx.fillStyle = '#9ab'; ctx.fillText(`P-101  ${(r.rates.F * 1e6 * 60).toFixed(0)} mL/min`, px - 40, py + 32);
+    ctx.fillStyle = '#9ab'; ctx.fillText(`Pump ${(r.rates.F * 1e6 * 60).toFixed(0)} mL/min`, px - 34, py + 32);
     // tubing to flask neck
     const neckTop = cy - R - 70;
     ctx.strokeStyle = '#8fa'; ctx.lineWidth = 4;
@@ -127,17 +126,11 @@ export class ReactorView {
       ctx.fillStyle = 'rgba(255,255,255,0.15)';
       for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.arc(cx + Math.sin(g.t + k) * 10, neckTop - 10 - k * 14, 10 + k * 3, 0, Math.PI * 2); ctx.fill(); }
     }
-
-    // thermocouple tags
-    ctx.fillStyle = '#e8f0ff'; ctx.font = 'bold 14px system-ui';
-    ctx.fillText(`TI-101 ${r.T_C.toFixed(1)} °C`, cx + R + 22, cy - 10);
-    ctx.fillStyle = mantleColor(r.Th_C); ctx.font = '13px system-ui';
-    ctx.fillText(`TI-102 mantle ${r.Th_C.toFixed(0)} °C`, cx + R + 22, cy + 12);
-    ctx.fillStyle = '#9ab';
-    ctx.fillText(`LI-101 ${r.V_L.toFixed(3)} / ${(r.p.Vmax * 1e3).toFixed(0)} L`, cx + R + 22, cy + 34);
-    ctx.fillText(`Heater ${g.output.toFixed(0)} % (${(r.rates.Qel).toFixed(0)} W)`, cx + R + 22, cy + 56);
-    if (g.heaterTripped) { ctx.fillStyle = '#f55'; ctx.fillText('HEATER TRIPPED', cx + R + 22, cy + 78); }
-    ctx.fillStyle = '#9ab';
-    ctx.fillText(`${r.p.Qmax} W mantle`, cx - 40, cy + R + 40);
+    // readouts
+    ctx.fillStyle = '#e8f0ff'; ctx.font = 'bold 22px system-ui';
+    ctx.fillText(`${r.T_C.toFixed(1)} \u00b0C`, cx + R + 22, cy - 10);
+    ctx.font = '14px system-ui'; ctx.fillStyle = '#9ab';
+    ctx.fillText(`${r.V_L.toFixed(2)} L in the flask`, cx + R + 22, cy + 16);
+    ctx.fillText(`Heater ${g.output.toFixed(0)} %`, cx + R + 22, cy + 38);
   }
 }
