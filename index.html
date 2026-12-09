@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scale Up · Level 1 Benchtop Reactor</title>
+  <script type="module" crossorigin src="./assets/index-XsOye_7g.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DIBNf9Pb.css">
+</head>
+<body>
+  <header>
+    <div class="brand">SCALE&nbsp;UP <span>Level 1 · Benchtop lab</span></div>
+    <div class="stat"><label>Cash</label><b id="money">€0</b><small id="rate"></small></div>
+    <div class="stat"><label>Sim time</label><b id="clock">0:00</b></div>
+    <div class="stat"><label>Speed</label><b id="speed">10×</b></div>
+    <div class="midi" id="midiStatus">MIDI…</div>
+  </header>
+  <div id="hint"></div>
+  <main>
+    <section class="left">
+      <canvas id="reactor"></canvas>
+      <div class="readouts" id="readouts"></div>
+      <canvas id="trend"></canvas>
+    </section>
+    <section class="right">
+      <div class="card" id="contract"></div>
+      <div class="card"><h3>Alarms <small>(Mute 8 / key A to acknowledge)</small></h3><ul id="alarms"></ul></div>
+      <div class="card"><h3>MIDI Mix controls</h3><div id="controls" class="controls"></div><div class="midilast" id="midiLast"></div></div>
+      <div class="card"><h3>Equipment shop</h3><div id="shop"></div></div>
+      <div class="card"><h3>Log</h3><ul id="log"></ul><button id="reset" class="ghost">Reset save</button></div>
+    </section>
+  </main>
+</body>
+</html>
