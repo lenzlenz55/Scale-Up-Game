@@ -22,7 +22,7 @@ function mantleColor(Tc: number): string {
 
 interface Bubble { x: number; y: number; v: number; r: number }
 interface Spot { x: number; y: number; r: number }
-interface FlaskFx { bubbles: Bubble[]; drops: number[]; stirAngle: number }
+interface FlaskFx { bubbles: Bubble[]; drops: number[]; stirAngle: number; ready: boolean; readyT0: number }
 
 /**
  * Draws the bench. Every bought item is visible, and its size follows its
@@ -87,7 +87,7 @@ export class ReactorView {
     // ---- flasks in slots ----
     const n = g.flasks.length;
     const x0 = 130, slotW = (W - x0 - 10) / n;
-    while (this.fx.length < n) this.fx.push({ bubbles: [], drops: [], stirAngle: 0 });
+    while (this.fx.length < n) this.fx.push({ bubbles: [], drops: [], stirAngle: 0, ready: false, readyT0: 0 });
     g.flasks.forEach((f, i) => this.drawFlask(g, f, i, x0 + i * slotW, slotW, H, bx, by, realDt));
 
     // ---- sale bursts ----
@@ -173,6 +173,25 @@ export class ReactorView {
       if (i === 0) this.spots.stirrer = { x: cx, y: top + plateH / 2, r: pw / 2 };
     }
 
+    // ready to sell: pulsing golden halo behind the flask, burst when it first gets there
+    const ready = f.meetsSpec;
+    if (ready && !fx.ready) fx.readyT0 = this.time;
+    fx.ready = ready;
+    if (ready) {
+      const age = this.time - fx.readyT0;
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
+      const halo = ctx.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * (1.9 + 0.15 * pulse));
+      halo.addColorStop(0, `rgba(255,226,120,${0.35 + 0.2 * pulse})`);
+      halo.addColorStop(0.5, `rgba(120,240,170,${0.12 + 0.08 * pulse})`);
+      halo.addColorStop(1, 'rgba(120,240,170,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 2.1, 0, Math.PI * 2); ctx.fill();
+      if (age < 0.8) { // first moment: an expanding ring
+        ctx.strokeStyle = `rgba(255,226,120,${1 - age / 0.8})`; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(cx, cy, R * (1 + age * 1.5), 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
     // mantle
     ctx.fillStyle = mantleColor(r.Th_C);
     ctx.beginPath(); ctx.arc(cx, cy, R + mantleT, 0.02 * Math.PI, 0.98 * Math.PI); ctx.closePath(); ctx.fill();
@@ -221,6 +240,38 @@ export class ReactorView {
     this.centers[i] = { x: cx, y: cy, r: R };
     if (i === 0) this.spots.flask2 = this.spots.flask5 = { x: cx, y: cy, r: R + 20 };
     if (i === 1) this.spots.twin = { x: cx, y: cy, r: R + 30 };
+
+    // ready: glowing glass, sparkles circling it, and a label
+    if (fx.ready) {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = 25 + 20 * pulse;
+      ctx.strokeStyle = `rgba(255,220,110,${0.55 + 0.35 * pulse})`; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, R + 2, 0, Math.PI * 2); ctx.stroke();
+      const shine = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
+      const band = (this.time * 0.6) % 1.6 - 0.3; // a glint sweeping across
+      const cl = (v: number) => Math.min(1, Math.max(0, v));
+      shine.addColorStop(cl(band - 0.08), 'rgba(255,255,255,0)');
+      shine.addColorStop(cl(band), 'rgba(255,255,255,0.35)');
+      shine.addColorStop(cl(band + 0.08), 'rgba(255,255,255,0)');
+      ctx.fillStyle = shine; ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      for (let k = 0; k < 7; k++) {
+        const a = this.time * (0.8 + 0.1 * k) + (k * Math.PI * 2) / 7;
+        const rr = R * (1.12 + 0.1 * Math.sin(this.time * 3 + k));
+        const tw = 0.5 + 0.5 * Math.sin(this.time * 6 + k * 1.7);
+        const x = cx + rr * Math.cos(a), y = cy + rr * Math.sin(a), sz = 4 + 6 * tw;
+        ctx.fillStyle = `rgba(255,240,170,${0.5 + 0.5 * tw})`;
+        ctx.beginPath();
+        ctx.moveTo(x, y - sz); ctx.lineTo(x + sz * 0.3, y - sz * 0.3); ctx.lineTo(x + sz, y); ctx.lineTo(x + sz * 0.3, y + sz * 0.3);
+        ctx.lineTo(x, y + sz); ctx.lineTo(x - sz * 0.3, y + sz * 0.3); ctx.lineTo(x - sz, y); ctx.lineTo(x - sz * 0.3, y - sz * 0.3); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#ffe27a'; ctx.font = 'bold 15px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(`\u2726 READY TO SELL \u2726  Rec Arm ${i + 1}`, cx, Math.max(16, neckTop - 30) - 3 * Math.sin(this.time * 4));
+      ctx.textAlign = 'left';
+    }
 
     // insulation jacket on the upper half
     if (own.insulation) {

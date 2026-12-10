@@ -61,6 +61,8 @@ export class Game {
   bestProfit = 0;
   totalEarned = 0;
   debt = 0; // EUR owed to the lender (principal + interest)
+  /** How often Charlie already gave each tutorial warning (they stop after a few). */
+  hints = { hot: 0, waste: 0 };
   story = 0; // index into the dialogue script
   t = 0; // sim seconds
   speedIdx = 4;
@@ -211,7 +213,7 @@ export class Game {
 
   save() {
     if (this.resetting) return; // don't write the old state back while restarting
-    const data = { money: this.money, owned: this.owned, contractsDone: this.contractsDone, bestProfit: this.bestProfit, totalEarned: this.totalEarned, debt: this.debt, story: this.story, savedAt: Date.now() };
+    const data = { money: this.money, owned: this.owned, contractsDone: this.contractsDone, bestProfit: this.bestProfit, totalEarned: this.totalEarned, debt: this.debt, hints: this.hints, story: this.story, savedAt: Date.now() };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* private mode */ }
   }
 
@@ -227,6 +229,7 @@ export class Game {
       this.totalEarned = d.totalEarned ?? 0;
       this.story = d.story ?? 0;
       this.debt = d.debt ?? 0;
+      this.hints = { ...this.hints, ...(d.hints ?? {}) };
       const away = Math.min(2 * 3600, Math.max(0, (Date.now() - (d.savedAt ?? Date.now())) / 1000));
       this.offlineEarnings = this.techRate * away * 0.5;
       this.money += this.offlineEarnings;

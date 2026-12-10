@@ -9,7 +9,7 @@ import { UPGRADES, upgradeCost, type UpgradeId } from './game/equipment';
 import { ECON } from './game/contracts';
 import { BALANCE, toKnob, toValue, saveBalance, resetBalance, snapshot } from './game/balance';
 import { IX } from './sim/units/BenchReactor';
-import { CHARACTERS, INTRO, afterSale, workingLine, offSpecLine, disposedLine, hopelessLine, TWIN_LINE, loanOffer, loanTaken, LOAN_DECLINED, type Line } from './game/story';
+import { CHARACTERS, INTRO, workingLine, offSpecLine, disposedLine, hopelessLine, TWIN_LINE, saleRemark, hotLine, HOT_LIMIT, TUTORIAL_REPEATS, loanOffer, loanTaken, LOAN_DECLINED, type Line } from './game/story';
 
 const $ = (id: string) => document.getElementById(id)!;
 const eur = (v: number) => { const x = Math.abs(v) < 0.05 ? 0 : v; return `${x < 0 ? '−' : ''}€${Math.abs(x).toLocaleString('en-US', { maximumFractionDigits: Math.abs(x) < 100 ? 1 : 0 })}`; };
@@ -38,9 +38,14 @@ function nextIntro() {
   if (game.story < INTRO.length) ask(INTRO[game.story](game), () => { game.story++; game.save(); nextIntro(); });
 }
 
+/** A passing remark: shown for a few seconds, the game keeps running. */
+let remark: { line: Line; until: number } | null = null;
+function say(line: Line, seconds = 4) { remark = { line, until: performance.now() + seconds * 1000 }; }
+
 let dlgSig = '';
 function renderDialogue() {
-  const line = pending ?? workingLine(game);
+  if (remark && performance.now() > remark.until) remark = null;
+  const line = pending ?? remark?.line ?? workingLine(game);
   const sig = line.text + (pending ? '!' : '');
   if (sig === dlgSig) return;
   dlgSig = sig;
@@ -89,7 +94,10 @@ function sell(f: Flask | undefined) {
   if (!s) return;
   view.saleFlash(f.index);
   coinBurst(from, $('money'), s.profit);
-  setTimeout(() => ask(afterSale(s, game.contractsDone)), 900); // let the coins land first
+  const r = saleRemark(s, game.contractsDone, game.hints.waste);
+  if (r.warnedWaste) { game.hints.waste++; game.save(); }
+  if (r.interrupt) setTimeout(() => ask(r.line), 900); // let the coins land first
+  else say(r.line);
 }
 
 // ---------- controls: one place maps hardware to game ----------
@@ -271,6 +279,8 @@ $('nb').addEventListener('click', (e) => { if (e.target === $('nb')) ($('nb') as
 let last = performance.now();
 let uiTimer = 0;
 let wasBroke = false;
+/** Flasks that already triggered the hot warning and have not cooled down since. */
+const hotArmed = new Set<number>();
 function frame(now: number) {
   const dt = (now - last) / 1000; last = now;
   if (!pending) game.tick(dt);
@@ -292,6 +302,12 @@ function updateUi() {
   if (!pending) wasBroke = game.broke;
   $('loanBtn').hidden = !game.broke;
   $('debt').textContent = game.debt > 0.5 ? `Debt ${eur(game.debt)}` : '';
+  // early game: Charlie warns when a flask gets too hot (a few times, re-armed after cooling)
+  if (!pending && game.hints.hot < TUTORIAL_REPEATS) {
+    const hot = game.flasks.find((f) => !f.empty && f.reactor.T_C > HOT_LIMIT && !hotArmed.has(f.index));
+    if (hot) { hotArmed.add(hot.index); ask(hotLine(hot, game.hints.hot, game.flasks.length > 1)); game.hints.hot++; game.save(); }
+  }
+  for (const f of game.flasks) if (f.reactor.T_C < HOT_LIMIT - 5 || f.empty) hotArmed.delete(f.index);
   // a batch that can never reach spec any more: Charlie calls it
   if (!pending) {
     const lost = game.flasks.find((f) => f.hopeless);

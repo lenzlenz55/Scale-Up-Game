@@ -52,8 +52,33 @@ function flaskLine(f: Flask): string {
   return `Cooking! We need ${orderText(f)}. Is it done yet? How about now?`;
 }
 
-export function afterSale(s: Settlement, done: number): Line {
-  const extra = s.surplus > 0.01 ? ` We made ${s.surplus.toFixed(2)} mol more than they ordered and gave it away for free. Note to self: stop doing that.` : '';
+/** How many times Charlie warns about overheating / wasting before trusting you. */
+export const TUTORIAL_REPEATS = 3;
+export const HOT_LIMIT = 60; // degC, Charlie starts worrying
+
+const HOT_LINES = [
+  'WHOA, whoa, whoa! Over 60 \u00b0C! I can smell it burning from here. I\u2019m no chemist, but I don\u2019t think you\u2019re doing it right.',
+  'It\u2019s getting hot again! Remember the brown stuff? The customers really don\u2019t like the brown stuff.',
+  'Hot, hot, HOT! Last time I say it, promise: above 60 \u00b0C we\u2019re cooking our own profit.',
+];
+export function hotLine(f: Flask, n: number, many: boolean): Line {
+  return { who: 'sales', text: (many ? `Flask ${f.index + 1}: ` : '') + HOT_LINES[Math.min(n, HOT_LINES.length - 1)], answers: YES };
+}
+
+/**
+ * Reaction to a sale. `interrupt` says whether it needs an answer (early game,
+ * losses, waste lessons) or just passes by while you keep playing.
+ */
+export function saleRemark(s: Settlement, done: number, wasteWarnings: number): { line: Line; interrupt: boolean; warnedWaste: boolean } {
+  const wasted = s.surplus > 0.01 && wasteWarnings < TUTORIAL_REPEATS;
+  const line = afterSale(s, done, wasted);
+  const interrupt = done <= SHOP_AFTER || s.profit < 0 || wasted;
+  if (!interrupt) delete line.answers;
+  return { line, interrupt, warnedWaste: wasted };
+}
+
+export function afterSale(s: Settlement, done: number, mentionWaste = true): Line {
+  const extra = mentionWaste && s.surplus > 0.01 ? ` We made ${s.surplus.toFixed(2)} mol more than they ordered and gave it away for free. Note to self: stop doing that.` : '';
   if (s.profit < 0) return { who: 'sales', text: `They paid ${eur(s.revenue)}, but the feed cost ${eur(s.feedCost)}. So we\u2026 lost ${eur(-s.profit)}? That can\u2019t be right. I\u2019ll check the spreadsheet.${extra}`, answers: YES };
   if (done === SHOP_AFTER) return { who: 'sales', text: `${eur(s.profit)} profit! Two batches, two happy customers! You know what\u2019s better than one flask? TWO flasks! Twice the batches, twice the money! I\u2019ve opened the equipment shop.${extra}`, answers: YES };
   if (done === 1) return { who: 'sales', text: `${eur(s.profit)} profit! Told you, easy peasy! One more and we\u2019re ready to expand. I already sold the next one!${extra}`, answers: YES };
