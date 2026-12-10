@@ -36,6 +36,7 @@ export const BALANCE: BalanceParam[] = [
   { id: 'valve', label: 'Valve max flow (gravity)', strip: 7, ctl: 'fader', min: 1e-6, max: 30e-6, log: true, fmt: (v) => `${(v * 6e7).toFixed(0)} mL/min`, get: () => BASE.Fmax, set: (v) => (BASE.Fmax = v) },
   { id: 'UAh', label: 'Mantle → liquid UA', strip: 8, ctl: 0, min: 2, max: 40, log: true, fmt: (v) => `${v.toFixed(1)} W/K`, get: () => BASE.UAh, set: (v) => (BASE.UAh = v) },
   { id: 'Ch', label: 'Mantle heat capacity (lag)', strip: 8, ctl: 1, min: 100, max: 3000, log: true, fmt: (v) => `${v.toFixed(0)} J/K`, get: () => BASE.Ch, set: (v) => (BASE.Ch = v) },
+  { id: 'interest', label: 'Loan interest (flat)', strip: 8, ctl: 'fader', min: 0, max: 1, fmt: (v) => `${(v * 100).toFixed(0)} %`, get: () => ECON.interest, set: (v) => (ECON.interest = v) },
   { id: 'UAamb', label: 'Heat loss to room', strip: 8, ctl: 2, min: 0, max: 5, fmt: (v) => `${v.toFixed(2)} W/K`, get: () => BASE.UAamb, set: (v) => (BASE.UAamb = v) },
 ];
 

@@ -9,10 +9,10 @@ import { UPGRADES, upgradeCost, type UpgradeId } from './game/equipment';
 import { ECON } from './game/contracts';
 import { BALANCE, toKnob, toValue, saveBalance, resetBalance, snapshot } from './game/balance';
 import { IX } from './sim/units/BenchReactor';
-import { CHARACTERS, INTRO, afterSale, workingLine, offSpecLine, disposedLine, hopelessLine, TWIN_LINE, type Line } from './game/story';
+import { CHARACTERS, INTRO, afterSale, workingLine, offSpecLine, disposedLine, hopelessLine, TWIN_LINE, loanOffer, loanTaken, LOAN_DECLINED, type Line } from './game/story';
 
 const $ = (id: string) => document.getElementById(id)!;
-const eur = (v: number) => `€${v.toLocaleString('en-US', { maximumFractionDigits: v < 100 ? 1 : 0 })}`;
+const eur = (v: number) => { const x = Math.abs(v) < 0.05 ? 0 : v; return `${x < 0 ? '−' : ''}€${Math.abs(x).toLocaleString('en-US', { maximumFractionDigits: Math.abs(x) < 100 ? 1 : 0 })}`; };
 const game = new Game();
 const midi = new MidiMix();
 const view = new ReactorView($('reactor') as HTMLCanvasElement);
@@ -49,8 +49,32 @@ function renderDialogue() {
   el.className = 'dialogue' + (pending ? ' ask' : '');
   el.innerHTML = `<div class="avatar" style="background:${c.color}">${c.initials}</div>
     <div><div class="who"><b>${c.name}</b> · ${c.role}</div><div class="text">${line.text}</div>
+    ${line.amount ? `<div class="amount"><input type="range" id="dlgAmt" min="${line.amount.min}" max="${line.amount.max}" step="${line.amount.step}" value="${line.amount.value}" /> <b id="dlgAmtV">€${line.amount.value}</b></div>` : ''}
     ${line.answers ? line.answers.map((a, i) => `<button class="${i ? '' : 'primary'}" data-answer="${i}">${a} <small>(${i ? 'Mute 8 / X' : 'Rec Arm 8 / Space'})</small></button>`).join(' ') : ''}</div>`;
   el.querySelectorAll<HTMLElement>('[data-answer]').forEach((b) => b.addEventListener('click', () => answer(Number(b.dataset.answer))));
+  const amt = document.getElementById('dlgAmt') as HTMLInputElement | null;
+  amt?.addEventListener('input', () => setAmount(parseFloat(amt.value)));
+}
+
+/** Choose the number in a dialogue (loan size): slider or MIDI master fader. */
+function setAmount(v: number) {
+  const a = pending?.amount;
+  if (!a) return;
+  a.value = Math.round(Math.min(a.max, Math.max(a.min, v)) / a.step) * a.step;
+  const r = document.getElementById('dlgAmt') as HTMLInputElement | null;
+  if (r && document.activeElement !== r) r.value = String(a.value);
+  const t = document.getElementById('dlgAmtV');
+  if (t) t.textContent = `€${a.value}`;
+}
+
+function offerLoan() {
+  if (pending) return;
+  wasBroke = true; // one offer per time we go broke
+  const line = loanOffer(game);
+  ask(line, (i) => {
+    if (i === 0) { game.takeLoan(line.amount!.value); coinBurst(view.flaskPagePos(0), $('money'), line.amount!.value); ask(loanTaken(line.amount!.value)); }
+    else ask(LOAN_DECLINED);
+  });
 }
 
 function sell(f: Flask | undefined) {
@@ -115,6 +139,7 @@ function bindAll() {
   midi.clearHandlers();
   for (const c of conts) midi.onCC(c.bind, (v) => { if (c.unlocked()) c.set(v); });
   for (const b of btns) midi.onNote(b.bind, () => { if (b.unlocked()) b.press(); });
+  midi.onCC(MIX.master, (x) => { const a = pending?.amount; if (a) setAmount(a.min + (a.max - a.min) * x); });
   for (const p of BALANCE) {
     const b = p.ctl === 'fader' ? MIX.fader(p.strip) : MIX.knob(p.strip, p.ctl);
     midi.onCC(b, (x) => { if (dev) { p.set(toValue(p, x)); onBalanceChange(); } });
@@ -237,6 +262,7 @@ $('balCopy').addEventListener('click', async () => {
 $('balReset').addEventListener('click', () => { resetBalance(); onBalanceChange(); });
 
 // ---------- lab notebook ----------
+$('loanBtn').addEventListener('click', offerLoan);
 $('nbOpen').addEventListener('click', () => { $('nbBody').innerHTML = notebookHtml(); ($('nb') as HTMLElement).hidden = false; });
 $('nbClose').addEventListener('click', () => (($('nb') as HTMLElement).hidden = true));
 $('nb').addEventListener('click', (e) => { if (e.target === $('nb')) ($('nb') as HTMLElement).hidden = true; });
@@ -244,6 +270,7 @@ $('nb').addEventListener('click', (e) => { if (e.target === $('nb')) ($('nb') as
 // ---------- render loop ----------
 let last = performance.now();
 let uiTimer = 0;
+let wasBroke = false;
 function frame(now: number) {
   const dt = (now - last) / 1000; last = now;
   if (!pending) game.tick(dt);
@@ -260,6 +287,11 @@ function updateUi() {
   $('footer').innerHTML = `Speed ${game.paused ? 'PAUSED' : game.speed + '×'} · Bank ◀ ▶ or <kbd>[</kbd> <kbd>]</kbd> to change, Solo or <kbd>P</kbd> to pause · Keyboard flask 1: <kbd>↑</kbd><kbd>↓</kbd> feed, <kbd>←</kbd><kbd>→</kbd> heater` +
     (game.flasks.length > 1 ? ' · flask 2: <kbd>W</kbd><kbd>S</kbd> feed, <kbd>A</kbd><kbd>D</kbd> heater' : '') +
     (midi.lastMessage ? ` · Last MIDI: ${midi.lastMessage}` : '');
+  // out of money: Charlie offers funding (once each time we go broke)
+  if (game.broke && !wasBroke && !pending) offerLoan();
+  if (!pending) wasBroke = game.broke;
+  $('loanBtn').hidden = !game.broke;
+  $('debt').textContent = game.debt > 0.5 ? `Debt ${eur(game.debt)}` : '';
   // a batch that can never reach spec any more: Charlie calls it
   if (!pending) {
     const lost = game.flasks.find((f) => f.hopeless);

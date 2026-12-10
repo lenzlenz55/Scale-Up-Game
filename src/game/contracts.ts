@@ -20,6 +20,9 @@ export const ECON = {
   disposal: 15, // EUR to get rid of an off-spec batch
   orderFrac: 0.4, // first order size as fraction of flask capacity
   purity: 0.86, // first order purity spec
+  interest: 0.2, // flat interest on loans: borrow 100, owe 120
+  repayShare: 0.5, // share of each sale's revenue that goes to the lender while in debt
+  loanMax: 300, // EUR, largest loan Charlie can arrange
 };
 
 /** Difficulty ramps with completed orders and reactor size. */
@@ -42,6 +45,7 @@ export interface Settlement {
   feedCost: number;
   powerCost: number;
   profit: number;
+  repaid?: number; // EUR that went to the lender
 }
 
 /** Customer pays for at most the agreed amount. Purity is checked before this is called. */

@@ -94,3 +94,9 @@ table.nb tr.good td { background:#dcefd7; } table.nb tr.bad td { color:#a33; }
 .gain.loss { color:#ff7a6a; }
 #money.bump { animation: bump 0.25s ease-out; display:inline-block; }
 @keyframes bump { 50% { transform:scale(1.25); color:#ffe27a; } }
+.debt { color:#ff9a8a !important; margin-left:10px; }
+.loanbtn { background:#5a3a14; border-color:#f2a93b; }
+.loanbtn[hidden] { display:none; }
+.dialogue .amount { display:flex; align-items:center; gap:10px; margin:0 0 8px; }
+.dialogue .amount input { width:260px; accent-color:#f2a93b; }
+.dialogue .amount b { font-size:20px; color:#f2c230; }

@@ -60,6 +60,7 @@ export class Game {
   contractsDone = 0;
   bestProfit = 0;
   totalEarned = 0;
+  debt = 0; // EUR owed to the lender (principal + interest)
   story = 0; // index into the dialogue script
   t = 0; // sim seconds
   speedIdx = 4;
@@ -93,6 +94,13 @@ export class Game {
   get Td() { return 120 * this.tune.td; } // 0 .. 120 s
   /** Out of money: the feed pumps stop. */
   get broke() { return this.money <= 0; }
+
+  /** Borrow money; owe it back with flat interest, repaid from sales. */
+  takeLoan(amount: number) {
+    this.money += amount;
+    this.debt += amount * (1 + ECON.interest);
+    this.save();
+  }
 
   /** Create flasks to match what is owned, keeping existing ones. */
   syncFlasks() {
@@ -162,6 +170,9 @@ export class Game {
     if (f.empty || !f.pureEnough) return null;
     const s = settle(f.contract, r.x[IX.nB], r.x[IX.nFed], r.x[IX.Eel]);
     this.money += s.revenue - s.powerCost; // feed was paid while pumping
+    s.repaid = Math.min(this.debt, s.revenue * ECON.repayShare); // the lender takes a cut first
+    this.money -= s.repaid;
+    this.debt -= s.repaid;
     this.totalEarned += Math.max(0, s.profit);
     this.contractsDone++;
     this.bestProfit = Math.max(this.bestProfit, s.profit);
@@ -200,7 +211,7 @@ export class Game {
 
   save() {
     if (this.resetting) return; // don't write the old state back while restarting
-    const data = { money: this.money, owned: this.owned, contractsDone: this.contractsDone, bestProfit: this.bestProfit, totalEarned: this.totalEarned, story: this.story, savedAt: Date.now() };
+    const data = { money: this.money, owned: this.owned, contractsDone: this.contractsDone, bestProfit: this.bestProfit, totalEarned: this.totalEarned, debt: this.debt, story: this.story, savedAt: Date.now() };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* private mode */ }
   }
 
@@ -215,6 +226,7 @@ export class Game {
       this.bestProfit = d.bestProfit ?? 0;
       this.totalEarned = d.totalEarned ?? 0;
       this.story = d.story ?? 0;
+      this.debt = d.debt ?? 0;
       const away = Math.min(2 * 3600, Math.max(0, (Date.now() - (d.savedAt ?? Date.now())) / 1000));
       this.offlineEarnings = this.techRate * away * 0.5;
       this.money += this.offlineEarnings;

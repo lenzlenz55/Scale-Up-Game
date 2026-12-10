@@ -12,7 +12,8 @@ export const CHARACTERS: Record<string, Character> = {
   sales: { id: 'sales', name: 'Charlie', role: 'Sales & Marketing', initials: 'CH', color: '#f2a93b' },
 };
 
-export interface Line { who: keyof typeof CHARACTERS; text: string; answers?: string[] }
+/** `amount`: the player picks a number (master fader / slider) before answering. */
+export interface Line { who: keyof typeof CHARACTERS; text: string; answers?: string[]; amount?: { min: number; max: number; step: number; value: number } }
 
 const YES = ['Yes, sounds good'];
 const eur = (v: number) => `€${Math.round(v)}`;
@@ -56,7 +57,8 @@ export function afterSale(s: Settlement, done: number): Line {
   if (s.profit < 0) return { who: 'sales', text: `They paid ${eur(s.revenue)}, but the feed cost ${eur(s.feedCost)}. So we\u2026 lost ${eur(-s.profit)}? That can\u2019t be right. I\u2019ll check the spreadsheet.${extra}`, answers: YES };
   if (done === SHOP_AFTER) return { who: 'sales', text: `${eur(s.profit)} profit! Two batches, two happy customers! You know what\u2019s better than one flask? TWO flasks! Twice the batches, twice the money! I\u2019ve opened the equipment shop.${extra}`, answers: YES };
   if (done === 1) return { who: 'sales', text: `${eur(s.profit)} profit! Told you, easy peasy! One more and we\u2019re ready to expand. I already sold the next one!${extra}`, answers: YES };
-  return { who: 'sales', text: `Ka-ching! ${eur(s.profit)} profit.${extra} And I already sold the next one!`, answers: YES };
+  const bank = s.repaid && s.repaid > 0.5 ? ` The bank took ${eur(s.repaid)} of it for the loan.` : '';
+  return { who: 'sales', text: `Ka-ching! ${eur(s.profit)} profit.${extra}${bank} And I already sold the next one!`, answers: YES };
 }
 
 export function offSpecLine(f: Flask): Line {
@@ -80,3 +82,19 @@ export function hopelessLine(f: Flask): Line {
     answers: YES,
   };
 }
+
+export function loanOffer(g: Game): Line {
+  const owed = g.debt > 1 ? ` (We already owe them ${eur(g.debt)}, but who\u2019s counting.)` : '';
+  return {
+    who: 'sales',
+    text: `Okay, don\u2019t panic. Okay, I\u2019m panicking a little. We\u2019re broke and the flasks aren\u2019t ready to sell. BUT: I know a guy. He\u2019ll fund us at a very reasonable ${(ECON.interest * 100).toFixed(0)} % interest, paid back from our sales. How much do we need? (Master fader picks the amount.)${owed}`,
+    answers: ['Take the loan', 'No thanks'],
+    amount: { min: 10, max: ECON.loanMax, step: 10, value: 100 },
+  };
+}
+
+export function loanTaken(amount: number): Line {
+  return { who: 'sales', text: `Done! ${eur(amount)} in the bank. We owe ${eur(amount * (1 + ECON.interest))}. They take ${(ECON.repayShare * 100).toFixed(0)} % of every sale until it\u2019s paid back. Now let\u2019s make some product!`, answers: YES };
+}
+
+export const LOAN_DECLINED: Line = { who: 'sales', text: 'Your call, boss. If you change your mind, the \u201cAsk Charlie for funding\u201d button is up top.', answers: YES };
