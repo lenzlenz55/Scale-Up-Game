@@ -19,7 +19,7 @@ export interface Upgrade {
 /** Base equipment values; the balance knobs tune these live. */
 export const BASE = {
   Q: 300, // W heater rating of the starter mantle
-  Fmax: 10e-6, // m3/s starter pump at 100 %
+  Fmax: 4e-6, // m3/s gravity feed through the fully open valve (240 mL/min)
   UAh: 10, // W/K mantle -> liquid (1 L, fully wetted, unstirred)
   Ch: 500, // J/K mantle heat capacity
   UAamb: 1.5, // W/K flask -> room
@@ -28,14 +28,14 @@ export const BASE = {
 
 export const UPGRADES: Upgrade[] = [
   { id: 'twin', name: 'Second flask', cost: 60,
-    desc: 'A second flask + mantle + pump on strip 2 of the MIDI Mix. Twice the orders, twice the hands needed.',
+    desc: 'A second flask + mantle + feed valve on strip 2 of the MIDI Mix. Twice the orders, twice the hands needed.',
     lesson: 'Parallel trains: capacity scales with the number of units, so does the work.' },
   { id: 'stirrer', name: 'Magnetic stir plate', cost: 120,
     desc: 'Unlocks the bottom knob of each flask strip (stirrer). Stirring raises the mantle-to-liquid heat transfer coefficient.',
     lesson: 'Film coefficient h scales roughly with Re^(2/3), i.e. stirrer speed^(2/3).' },
-  { id: 'pump2', name: 'Faster peristaltic pump', cost: 100,
-    desc: 'Doubles max feed rate.',
-    lesson: 'Feed rate sets how fast cold feed (and reactant) accumulates.' },
+  { id: 'pump2', name: 'Peristaltic feed pump', cost: 100,
+    desc: 'Pumps the feed instead of letting it trickle down by gravity: 2.5\u00d7 faster filling. The fader still sets the flow.',
+    lesson: 'Gravity flow is limited by the height of the bottle; a pump adds pressure.' },
   { id: 'insulation', name: 'Insulating flask jacket', cost: 150,
     desc: 'Cuts heat loss to the room by two thirds.',
     lesson: 'UA to ambient is a steady parasitic load on your heater.' },
@@ -87,7 +87,7 @@ export function reactorParams(owned: Owned): ReactorParams {
     Cg: 420 * s,
     UAamb: BASE.UAamb * (owned.insulation ? 1 / 3 : 1) * s,
     Qmax: Q,
-    Fmax: BASE.Fmax * (owned.pump2 ? 2 : 1) * Math.max(1, V / 1e-3 / 2),
+    Fmax: BASE.Fmax * (owned.pump2 ? 2.5 : 1) * Math.max(1, V / 1e-3 / 2),
     hasStirrer: !!owned.stirrer,
     Tamb: toK(20),
   };

@@ -33,7 +33,7 @@ export const BALANCE: BalanceParam[] = [
   { id: 'k1', label: 'A→B rate at 60 °C', strip: 7, ctl: 0, min: 0.002, max: 0.05, log: true, fmt: (v) => `half-life ${(Math.LN2 / v).toFixed(0)} s`, get: () => CHEM.k1ref, set: (v) => (CHEM.k1ref = v) },
   { id: 'k2', label: 'B→C rate at 60 °C', strip: 7, ctl: 1, min: 1e-6, max: 1e-3, log: true, fmt: (v) => `half-life ${(Math.LN2 / v / 60).toFixed(0)} min`, get: () => CHEM.k2ref, set: (v) => (CHEM.k2ref = v) },
   { id: 'Ea2', label: 'B→C temperature sensitivity', strip: 7, ctl: 2, min: 80e3, max: 300e3, fmt: (v) => `Ea ${(v / 1e3).toFixed(0)} kJ/mol`, get: () => CHEM.Ea2, set: (v) => (CHEM.Ea2 = v) },
-  { id: 'pump', label: 'Starter pump max', strip: 7, ctl: 'fader', min: 2e-6, max: 50e-6, log: true, fmt: (v) => `${(v * 6e7).toFixed(0)} mL/min`, get: () => BASE.Fmax, set: (v) => (BASE.Fmax = v) },
+  { id: 'valve', label: 'Valve max flow (gravity)', strip: 7, ctl: 'fader', min: 1e-6, max: 30e-6, log: true, fmt: (v) => `${(v * 6e7).toFixed(0)} mL/min`, get: () => BASE.Fmax, set: (v) => (BASE.Fmax = v) },
   { id: 'UAh', label: 'Mantle → liquid UA', strip: 8, ctl: 0, min: 2, max: 40, log: true, fmt: (v) => `${v.toFixed(1)} W/K`, get: () => BASE.UAh, set: (v) => (BASE.UAh = v) },
   { id: 'Ch', label: 'Mantle heat capacity (lag)', strip: 8, ctl: 1, min: 100, max: 3000, log: true, fmt: (v) => `${v.toFixed(0)} J/K`, get: () => BASE.Ch, set: (v) => (BASE.Ch = v) },
   { id: 'UAamb', label: 'Heat loss to room', strip: 8, ctl: 2, min: 0, max: 5, fmt: (v) => `${v.toFixed(2)} W/K`, get: () => BASE.UAamb, set: (v) => (BASE.UAamb = v) },

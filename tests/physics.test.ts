@@ -82,3 +82,19 @@ describe('PID', () => {
     expect(y).toBeCloseTo(sp, 1);
   });
 });
+
+describe('Hopeless batch detection', () => {
+  it('flags a batch only when even topping up with fresh feed cannot reach spec', async () => {
+    const { Flask } = await import('../src/game/game');
+    const f = new Flask(0, {}, 0);
+    f.contract.minPurity = 0.9;
+    const x = f.reactor.x;
+    // 0.5 L with lots of C: topping up 0.5 L of fresh feed gives (0.1+0.2+0.5)/(1.0) = 0.8 < 0.9
+    x[IX.V] = 5e-4; x[IX.nA] = 0.1; x[IX.nB] = 0.2; x[IX.nC] = 0.2;
+    expect(f.maxReachablePurity).toBeCloseTo(0.8, 9);
+    expect(f.hopeless).toBe(true);
+    // same mix but only 0.2 L: room for 0.8 mol fresh feed -> (0.04+0.08+0.8)/1.0 = 0.92 -> still savable
+    x[IX.V] = 2e-4; x[IX.nA] = 0.04; x[IX.nB] = 0.08; x[IX.nC] = 0.08;
+    expect(f.hopeless).toBe(false);
+  });
+});

@@ -28,7 +28,7 @@ Each flask has its own MIDI Mix strip (flask 1 = strip 1, flask 2 = strip 2 once
 
 | Action | MIDI Mix | Keyboard (flask 1 / flask 2) |
 |---|---|---|
-| Feed pump | Fader of the strip | ↑ ↓ / W S |
+| Feed valve (pump once bought) | Fader of the strip | ↑ ↓ / W S |
 | Heater output (manual) | Top knob | → ← / D A |
 | Temperature setpoint (after thermostat) | Middle knob | |
 | Stirrer (after stir plate) | Bottom knob | |
@@ -40,7 +40,7 @@ Each flask has its own MIDI Mix strip (flask 1 = strip 1, flask 2 = strip 2 once
 | Pause (LED = paused) | Solo | P |
 
 **Developer mode** (click the SCALE UP title): strips 5-8 become live balance knobs
-(prices, order size, kinetics, heater, pump, heat transfer). "Copy numbers" copies the current set.
+(prices, order size, kinetics, heater, feed valve, heat transfer). "Copy numbers" copies the current set.
 
 If your MIDI Mix uses a non-factory preset, click **learn** next to any control and move the hardware knob/fader.
 

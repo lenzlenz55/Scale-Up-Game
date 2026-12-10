@@ -34,6 +34,9 @@ export class ReactorView {
   private time = 0;
   private flash: { id: UpgradeId; t0: number } | null = null;
   private spots: Partial<Record<UpgradeId, Spot>> = {};
+  /** Flask centres in canvas pixels, for effects drawn outside the canvas. */
+  centers: Spot[] = [];
+  private sales: { i: number; t0: number }[] = [];
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d')!;
@@ -41,6 +44,13 @@ export class ReactorView {
 
   /** Highlight a freshly bought item for a couple of seconds. */
   celebrate(id: UpgradeId) { this.flash = { id, t0: this.time }; }
+  /** Green burst around a flask that was just sold. */
+  saleFlash(i: number) { this.sales.push({ i, t0: this.time }); }
+  /** Page coordinates of flask i (for DOM effects). */
+  flaskPagePos(i: number) {
+    const b = this.canvas.getBoundingClientRect(), c = this.centers[i] ?? { x: b.width / 2, y: b.height / 2, r: 0 };
+    return { x: b.left + c.x, y: b.top + c.y };
+  }
 
   draw(g: Game, realDt: number) {
     this.time += 1 / 60;
@@ -80,6 +90,15 @@ export class ReactorView {
     while (this.fx.length < n) this.fx.push({ bubbles: [], drops: [], stirAngle: 0 });
     g.flasks.forEach((f, i) => this.drawFlask(g, f, i, x0 + i * slotW, slotW, H, bx, by, realDt));
 
+    // ---- sale bursts ----
+    this.sales = this.sales.filter((s) => this.time - s.t0 < 1.2);
+    for (const s of this.sales) {
+      const c = this.centers[s.i]; if (!c) continue;
+      const k = (this.time - s.t0) / 1.2;
+      ctx.strokeStyle = `rgba(242,194,48,${1 - k})`; ctx.lineWidth = 6 * (1 - k) + 1;
+      for (const m of [1, 1.35]) { ctx.beginPath(); ctx.arc(c.x, c.y, c.r * m * (0.9 + 0.8 * k), 0, Math.PI * 2); ctx.stroke(); }
+    }
+
     // ---- purchase celebration ----
     if (this.flash) {
       const age = this.time - this.flash.t0;
@@ -111,23 +130,32 @@ export class ReactorView {
     // label
     if (g.flasks.length > 1) { ctx.fillStyle = '#e8f0ff'; ctx.font = 'bold 13px system-ui'; ctx.fillText(`Flask ${i + 1} · strip ${i + 1}`, cx - 40, 20); }
 
-    // pump for this flask, below the bottle
-    const pr = own.pump2 ? 20 : 14;
-    const px = bx + 32, py = by + 160 + pr + i * 64;
-    ctx.strokeStyle = own.pump2 ? '#cde' : '#9ab'; ctx.lineWidth = own.pump2 ? 3 : 2;
-    ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.stroke();
-    ctx.save(); ctx.translate(px, py); ctx.rotate(g.t * (g.broke ? 0 : f.ctl.pump) * 4);
-    for (let k = 0; k < 3; k++) { ctx.rotate((2 * Math.PI) / 3); ctx.fillStyle = '#9ab'; ctx.fillRect(pr * 0.5, -3, pr * 0.45, 6); }
-    ctx.restore();
-    ctx.fillStyle = '#9ab'; ctx.font = '11px system-ui';
-    ctx.fillText(`${(r.rates.F * 6e7).toFixed(0)} mL/min`, px - 26, py + pr + 13);
-    if (i === 0) this.spots.pump2 = { x: px, y: py, r: pr + 14 };
-    // tubing: bottle -> pump -> flask neck
-    const tubeY = Math.max(30, neckTop - 18 - i * 8);
+    // feed line: bottle -> (pump, once bought) -> valve -> flask neck. Gravity does the work.
+    const lineY = by + 150 + i * 46;
+    const outX = bx + 20 + i * 24;
     ctx.strokeStyle = i ? '#7fd8c0' : '#8fa'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(bx + 32 + (i ? 10 : -10), by + 120); ctx.lineTo(px + (i ? 10 : -10), py - pr);
-    ctx.moveTo(px + pr, py); ctx.lineTo(px + pr + 16 + i * 8, py); ctx.lineTo(px + pr + 16 + i * 8, tubeY); ctx.lineTo(cx, tubeY); ctx.lineTo(cx, neckTop + 10);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(outX, by + 120); ctx.lineTo(outX, lineY); ctx.lineTo(cx, lineY); ctx.lineTo(cx, neckTop + 10); ctx.stroke();
+    let vx = bx + 96;
+    if (own.pump2) {
+      const pr = 14, px = bx + 70;
+      ctx.fillStyle = '#151d26'; ctx.strokeStyle = '#cde'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px, lineY, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.save(); ctx.translate(px, lineY); ctx.rotate(g.t * (g.broke ? 0 : f.ctl.pump) * 4);
+      for (let k = 0; k < 3; k++) { ctx.rotate((2 * Math.PI) / 3); ctx.fillStyle = '#cde'; ctx.fillRect(pr * 0.4, -3, pr * 0.5, 6); }
+      ctx.restore();
+      if (i === 0) this.spots.pump2 = { x: px, y: lineY, r: pr + 14 };
+      vx = bx + 108;
+    }
+    // valve: bow-tie body, stem and a handle that turns with the opening
+    const open = g.broke ? 0 : f.ctl.pump, vs = 11;
+    ctx.fillStyle = open > 0.01 ? '#3a8f6a' : '#5a3434'; ctx.strokeStyle = '#dde'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(vx - vs, lineY - vs * 0.7); ctx.lineTo(vx + vs, lineY + vs * 0.7); ctx.lineTo(vx + vs, lineY - vs * 0.7); ctx.lineTo(vx - vs, lineY + vs * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(vx, lineY); ctx.lineTo(vx, lineY - 14); ctx.stroke();
+    const th = (Math.PI / 2) * (1 - open); // handle along the pipe = open, across = shut
+    ctx.lineWidth = 4; ctx.strokeStyle = '#e8c860';
+    ctx.beginPath(); ctx.moveTo(vx - 9 * Math.cos(th), lineY - 14 - 9 * Math.sin(th)); ctx.lineTo(vx + 9 * Math.cos(th), lineY - 14 + 9 * Math.sin(th)); ctx.stroke();
+    ctx.fillStyle = '#9ab'; ctx.font = '11px system-ui';
+    ctx.fillText(`V-${i + 1}  ${(r.rates.F * 6e7).toFixed(0)} mL/min`, vx + 16, lineY - 6);
 
     // drops
     if (r.rates.F > 0 && Math.random() < (r.rates.F / r.p.Fmax) * realDt * 30) fx.drops.push(neckTop + 10);
@@ -190,6 +218,7 @@ export class ReactorView {
       ctx.fillRect(cx + R * 0.55, y, 10, 1);
       ctx.fillText(`${(fr * Vl).toFixed(2)}`, cx + R * 0.55 + 12, y + 3);
     }
+    this.centers[i] = { x: cx, y: cy, r: R };
     if (i === 0) this.spots.flask2 = this.spots.flask5 = { x: cx, y: cy, r: R + 20 };
     if (i === 1) this.spots.twin = { x: cx, y: cy, r: R + 30 };
 

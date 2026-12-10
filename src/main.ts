@@ -3,12 +3,13 @@ import { Game, SPEEDS, type Flask } from './game/game';
 import { MidiMix, MIX, bindKey, type Binding } from './midi/midimix';
 import { ReactorView } from './ui/reactorView';
 import { drawTrend } from './ui/trend';
+import { coinBurst } from './ui/fx';
 import { notebookHtml } from './ui/notebook';
 import { UPGRADES, upgradeCost, type UpgradeId } from './game/equipment';
 import { ECON } from './game/contracts';
 import { BALANCE, toKnob, toValue, saveBalance, resetBalance, snapshot } from './game/balance';
 import { IX } from './sim/units/BenchReactor';
-import { CHARACTERS, INTRO, afterSale, workingLine, offSpecLine, disposedLine, TWIN_LINE, type Line } from './game/story';
+import { CHARACTERS, INTRO, afterSale, workingLine, offSpecLine, disposedLine, hopelessLine, TWIN_LINE, type Line } from './game/story';
 
 const $ = (id: string) => document.getElementById(id)!;
 const eur = (v: number) => `€${v.toLocaleString('en-US', { maximumFractionDigits: v < 100 ? 1 : 0 })}`;
@@ -59,8 +60,12 @@ function sell(f: Flask | undefined) {
     ask(offSpecLine(f), (i) => { if (i === 1) ask(disposedLine(game.dispose(f))); });
     return;
   }
+  const from = view.flaskPagePos(f.index);
   const s = game.sell(f);
-  if (s) ask(afterSale(s, game.contractsDone));
+  if (!s) return;
+  view.saleFlash(f.index);
+  coinBurst(from, $('money'), s.profit);
+  setTimeout(() => ask(afterSale(s, game.contractsDone)), 900); // let the coins land first
 }
 
 // ---------- controls: one place maps hardware to game ----------
@@ -78,7 +83,7 @@ const btns: Btn[] = [];
 for (let i = 0; i < MAX_FLASKS; i++) {
   const s = i + 1, group = `Flask ${s}`;
   conts.push(
-    { id: `pump${s}`, group, name: 'Feed pump', map: `Fader ${s}`, bind: MIX.fader(s), get: () => flask(i).ctl.pump, set: (v) => (flask(i).ctl.pump = v), fmt: () => `${(flask(i).ctl.pump * 100).toFixed(0)} %`, unlocked: () => has(i) },
+    { id: `pump${s}`, group, name: 'Feed valve', map: `Fader ${s}`, bind: MIX.fader(s), get: () => flask(i).ctl.pump, set: (v) => (flask(i).ctl.pump = v), fmt: () => `${(flask(i).ctl.pump * 100).toFixed(0)} %`, unlocked: () => has(i) },
     { id: `heater${s}`, group, name: 'Heater', map: `Knob ${s} top`, bind: MIX.knob(s, 0), get: () => flask(i).ctl.heater, set: (v) => (flask(i).ctl.heater = v), fmt: () => `${(flask(i).ctl.heater * 100).toFixed(0)} %${flask(i).ctl.auto ? ' (AUTO)' : ''}`, unlocked: () => has(i) },
     { id: `sp${s}`, group, name: 'Setpoint', map: `Knob ${s} middle`, bind: MIX.knob(s, 1), get: () => (flask(i).ctl.setpoint - 20) / 90, set: (v) => (flask(i).ctl.setpoint = Math.round((20 + 90 * v) * 2) / 2), fmt: () => `${flask(i).ctl.setpoint.toFixed(1)} °C`, unlocked: () => has(i) && game.hasController },
     { id: `stir${s}`, group, name: 'Stirrer', map: `Knob ${s} bottom`, bind: MIX.knob(s, 2), get: () => flask(i).ctl.stir, set: (v) => (flask(i).ctl.stir = v), fmt: () => `${Math.round(flask(i).ctl.stir * 1200)} rpm`, unlocked: () => has(i) && !!game.owned.stirrer },
@@ -252,9 +257,14 @@ function updateUi() {
   $('money').textContent = eur(game.money);
   $('rate').textContent = game.techs ? `+${eur(game.techRate * 60)}/min` : '';
   const ms = $('midiStatus'); ms.textContent = midi.status; ms.className = 'midi' + (midi.connected ? ' ok' : '');
-  $('footer').innerHTML = `Speed ${game.paused ? 'PAUSED' : game.speed + '×'} · Bank ◀ ▶ or <kbd>[</kbd> <kbd>]</kbd> to change, Solo or <kbd>P</kbd> to pause · Keyboard flask 1: <kbd>↑</kbd><kbd>↓</kbd> pump, <kbd>←</kbd><kbd>→</kbd> heater` +
-    (game.flasks.length > 1 ? ' · flask 2: <kbd>W</kbd><kbd>S</kbd> pump, <kbd>A</kbd><kbd>D</kbd> heater' : '') +
+  $('footer').innerHTML = `Speed ${game.paused ? 'PAUSED' : game.speed + '×'} · Bank ◀ ▶ or <kbd>[</kbd> <kbd>]</kbd> to change, Solo or <kbd>P</kbd> to pause · Keyboard flask 1: <kbd>↑</kbd><kbd>↓</kbd> feed, <kbd>←</kbd><kbd>→</kbd> heater` +
+    (game.flasks.length > 1 ? ' · flask 2: <kbd>W</kbd><kbd>S</kbd> feed, <kbd>A</kbd><kbd>D</kbd> heater' : '') +
     (midi.lastMessage ? ` · Last MIDI: ${midi.lastMessage}` : '');
+  // a batch that can never reach spec any more: Charlie calls it
+  if (!pending) {
+    const lost = game.flasks.find((f) => f.hopeless);
+    if (lost) ask(hopelessLine(lost), () => ask(disposedLine(game.dispose(lost))));
+  }
   renderDialogue();
 
   $('contract').innerHTML = `<h3>Orders · ${eur(ECON.price)} per mol B</h3>` + game.flasks.map((f) => {

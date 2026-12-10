@@ -89,3 +89,8 @@ table.nb tr.good td { background:#dcefd7; } table.nb tr.bad td { color:#a33; }
 .controls { display:flex; flex-wrap:wrap; gap:10px 24px; }
 .cgroup { min-width:260px; flex:1; display:grid; gap:4px; }
 .cgroup .gname { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--mut); }
+.coin { position:fixed; z-index:30; width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 35% 35%, #fff4b0, #f2c230 55%, #b58612); color:#7a5600; font:bold 13px system-ui; display:flex; align-items:center; justify-content:center; pointer-events:none; box-shadow:0 0 8px #f2c23088; }
+.gain { position:fixed; z-index:31; font:800 30px system-ui; color:#5fe0a0; text-shadow:0 2px 12px #000; pointer-events:none; }
+.gain.loss { color:#ff7a6a; }
+#money.bump { animation: bump 0.25s ease-out; display:inline-block; }
+@keyframes bump { 50% { transform:scale(1.25); color:#ffe27a; } }

@@ -3,7 +3,8 @@ import { RK4 } from '../ode';
 
 /**
  * Semi-batch benchtop reactor (A -> B -> C): round-bottom flask in an electric heating mantle,
- * fed by a pump with a 1 mol/L solution of A at 20 degC.
+ * fed by gravity through a valve (or a pump, once bought) with a 1 mol/L solution of A at 20 degC.
+ * The feed bottle level hardly changes, so flow = Fmax x opening (linear valve).
  *
  * States (SI):
  *  0 V      liquid volume [m3]
@@ -35,13 +36,13 @@ export interface ReactorParams {
   Cg: number; // J/K glass heat capacity
   UAamb: number; // W/K liquid -> room
   Qmax: number; // W heater rating
-  Fmax: number; // m3/s pump at 100 %
+  Fmax: number; // m3/s feed at 100 % valve opening
   hasStirrer: boolean;
   Tamb: number; // K
 }
 
 export interface ReactorInputs {
-  pump: number; // 0..1
+  pump: number; // 0..1 feed valve opening (or pump speed)
   heater: number; // 0..1 (after interlocks)
   stir: number; // 0..1
 }

@@ -30,7 +30,7 @@ export function workingLine(g: Game): Line {
   const many = g.flasks.length > 1;
   const name = (f: Flask) => (many ? `Flask ${f.index + 1}: ` : '');
   if (g.broke && g.flasks.every((f) => f.empty)) return { who: 'sales', text: 'We\u2026 are out of money. Completely. I\u2019ll tell the boss it was a market correction. (Open the menu top left to start over.)' };
-  if (g.broke) return { who: 'sales', text: 'The pumps stopped! We can\u2019t afford any more feed. Make these batches count!' };
+  if (g.broke) return { who: 'sales', text: 'The feed valves are locked! We can\u2019t afford any more feed. Make these batches count!' };
   const ready = g.flasks.find((f) => f.meetsSpec);
   if (ready) return { who: 'sales', text: `${name(ready)}THAT is the stuff! Ship it! (Rec Arm ${ready.index + 1} or ${ready.index ? ready.index + 1 : 'Space'})` };
   const lines = g.flasks.map((f) => [f, flaskLine(f)] as const);
@@ -42,7 +42,7 @@ export function workingLine(g: Game): Line {
 function flaskLine(f: Flask): string {
   const r = f.reactor;
   const need = f.contract.minB; // litres of 1 mol/L feed at full conversion
-  if (f.empty && f.ctl.pump < 0.01) return `Throw it in the flask! Fader ${f.index + 1} pours the feed. We need ${orderText(f)}.`;
+  if (f.empty && f.ctl.pump < 0.01) return `Throw it in the flask! Fader ${f.index + 1} opens the feed valve. We need ${orderText(f)}.`;
   if (f.ctl.pump > 0.01) return `Pour, pour, pour! Every drop costs money, though. The customer only pays for ${f.contract.minB.toFixed(2)} mol, so about ${need.toFixed(2)} L should do it.`;
   if (r.V_L > need * 1.25) return 'That\u2019s\u2026 more than they ordered. They won\u2019t pay for the extra. Bonus for the customer, I guess? Very generous of us.';
   if (r.x[2] + r.x[3] > 0.02 && r.x[3] / (r.x[2] + r.x[3]) > 0.04) return 'Is it supposed to turn brown? I\u2019m sure brown is fine. Brown is a premium colour.';
@@ -71,4 +71,12 @@ export function disposedLine(loss: number): Line {
   return { who: 'sales', text: `Gone. That batch cost us ${eur(loss)} in total. Let\u2019s never speak of it again. The customer still wants their product, by the way!`, answers: YES };
 }
 
-export const TWIN_LINE: Line = { who: 'sales', text: 'Flask number two! It\u2019s on strip 2 of your mixer: Fader 2 pours, the top knob heats, Rec Arm 2 sells. I already sold a batch for it, obviously.', answers: YES };
+export const TWIN_LINE: Line = { who: 'sales', text: 'Flask number two! It\u2019s on strip 2 of your mixer: Fader 2 opens its valve, the top knob heats, Rec Arm 2 sells. I already sold a batch for it, obviously.', answers: YES };
+
+export function hopelessLine(f: Flask): Line {
+  return {
+    who: 'sales',
+    text: `Bad news from flask ${f.index + 1}. I asked the lab: there\u2019s so much brown stuff in there that even if we topped it up to the brim with fresh feed, it could never reach ${(f.contract.minPurity * 100).toFixed(0)} % purity again. It has to go. ${eur(ECON.disposal)} for disposal. I\u2019ll call it a \u201clearning investment\u201d.`,
+    answers: YES,
+  };
+}

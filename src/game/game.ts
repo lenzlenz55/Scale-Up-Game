@@ -3,6 +3,7 @@ import { PID, OnOff } from '../sim/control/PID';
 import { UPGRADES, reactorParams, upgradeCost, type Owned, type UpgradeId } from './equipment';
 import { makeContract, settle, ECON, type Contract, type Settlement } from './contracts';
 import { loadBalance } from './balance';
+import { CHEM } from '../sim/thermo';
 
 export const SPEEDS = [1, 2, 5, 10, 20, 50];
 const H = 0.05; // s, integration step (sim time)
@@ -37,6 +38,18 @@ export class Flask {
   get pureEnough() { return this.reactor.purity >= this.contract.minPurity; }
   get meetsSpec() { return this.reactor.x[IX.nB] >= this.contract.minB && this.pureEnough; }
   get empty() { return this.reactor.V_L < 0.01; }
+  /**
+   * Best purity still reachable: every remaining A turns into B, nothing degrades
+   * any more, and the flask is topped up to the brim with fresh feed (also all to B).
+   */
+  get maxReachablePurity() {
+    const x = this.reactor.x;
+    const room = Math.max(0, this.reactor.p.Vmax - x[IX.V]) * CHEM.CA0;
+    const good = x[IX.nA] + x[IX.nB] + room;
+    return good / (good + x[IX.nC]);
+  }
+  /** Not even the best case can reach the spec: the batch has to go. */
+  get hopeless() { return !this.empty && this.maxReachablePurity < this.contract.minPurity; }
 }
 
 export interface TrendPoint { t: number; f: { T: number; Th: number; sp: number; out: number; V: number }[] }

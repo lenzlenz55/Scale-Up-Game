@@ -22,7 +22,7 @@ export function notebookHtml(): string {
   <h3>Feed</h3>
   <ul>
     <li>Reactant <b>A</b> dissolved in water, ${(CHEM.CA0 / 1000).toFixed(1)} mol/L, delivered at ${toC(CHEM.Tfeed).toFixed(0)} °C.</li>
-    <li>Costs €${ECON.feed.toFixed(0)} per litre (= per mol of A). You pay as it is pumped.</li>
+    <li>Costs €${ECON.feed.toFixed(0)} per litre (= per mol of A). You pay as it flows into the flask.</li>
     <li>Cold feed cools the flask: every litre you add has to be heated up too.</li>
   </ul>
   <h3>Reactions</h3>
