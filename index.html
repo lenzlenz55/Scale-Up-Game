@@ -4,12 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Scale Up · Level 1</title>
-  <script type="module" crossorigin src="./assets/index-3t0U4W8H.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Dx3H1-Cm.css">
+  <script type="module" crossorigin src="./assets/index-CBeWZNPK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BVjkgBwy.css">
 </head>
 <body>
   <header>
-    <div class="brand">SCALE&nbsp;UP <span>Level 1 · Benchtop lab</span></div>
+    <div class="brand" id="brand" title="Menu">SCALE&nbsp;UP ▾ <span>Level 1 · Benchtop lab</span>
+      <div class="menu" id="menu" hidden>
+        <button id="mRestart">Restart game</button>
+        <label><input type="checkbox" id="mDev" /> Developer mode</label>
+        <div id="devPanel" class="dev" hidden>Level jumps will appear here once there is more than one level.</div>
+      </div>
+    </div>
     <div class="stat"><label>Cash</label><b id="money">€0</b><small id="rate"></small></div>
     <div class="midi" id="midiStatus">MIDI…</div>
   </header>
@@ -17,6 +23,7 @@
     <section class="left">
       <div class="dialogue" id="dialogue"></div>
       <canvas id="reactor"></canvas>
+      <canvas id="trend"></canvas>
       <div id="controls" class="controls"></div>
     </section>
     <section class="right">
