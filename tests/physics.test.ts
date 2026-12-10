@@ -23,24 +23,25 @@ describe('BenchReactor balances', () => {
     expect(r.nTot).toBeCloseTo(r.x[IX.nFed], 9);
   });
 
-  it('isothermal first-order conversion matches exp(-(k1+k2) t)', () => {
+  it('isothermal consecutive A -> B -> C matches the analytic solution', () => {
     const r = new BenchReactor({ ...base, UAamb: 0 });
-    const T = toK(60);
+    const T = toK(75);
     r.x[IX.V] = 1e-3; r.x[IX.nA] = 1; r.x[IX.T] = T; r.x[IX.Th] = T;
-    // hold isothermal by cancelling the reaction heat analytically: use huge glass heat capacity
-    r.p.Cg = 1e12;
-    run(r, 100);
-    const k = arrhenius(CHEM.k1ref, CHEM.Ea1, CHEM.Tref, T) + arrhenius(CHEM.k2ref, CHEM.Ea2, CHEM.Tref, T);
-    expect(r.x[IX.nA]).toBeCloseTo(Math.exp(-k * 100), 6);
-    const S = r.x[IX.nB] / (r.x[IX.nB] + r.x[IX.nC]);
-    expect(S).toBeCloseTo(CHEM.k1ref / (CHEM.k1ref + CHEM.k2ref), 6);
+    r.p.Cg = 1e12; // hold isothermal
+    const t = 300;
+    run(r, t);
+    const k1 = arrhenius(CHEM.k1ref, CHEM.Ea1, CHEM.Tref, T);
+    const k2 = arrhenius(CHEM.k2ref, CHEM.Ea2, CHEM.Tref, T);
+    expect(r.x[IX.nA]).toBeCloseTo(Math.exp(-k1 * t), 6);
+    expect(r.x[IX.nB]).toBeCloseTo((k1 / (k2 - k1)) * (Math.exp(-k1 * t) - Math.exp(-k2 * t)), 6);
+    expect(r.nTot).toBeCloseTo(1, 9);
   });
 
   it('adiabatic temperature rise matches c dH / (rho cp)', () => {
     const r = new BenchReactor({ ...base, UAamb: 0, Cg: 0, UAh: 0 });
     r.x[IX.V] = 1e-3; r.x[IX.nA] = 1; r.x[IX.T] = toK(50); r.x[IX.Th] = toK(20);
     run(r, 3000);
-    const q = -CHEM.dH1 * r.x[IX.nB] + -CHEM.dH2 * r.x[IX.nC];
+    const q = -CHEM.dH1 * (r.x[IX.nB] + r.x[IX.nC]) + -CHEM.dH2 * r.x[IX.nC]; // A->B for all, B->C for C
     const dT = q / (WATER.rho * WATER.cp * 1e-3);
     expect(r.x[IX.T] - toK(50)).toBeCloseTo(dT, 3);
     expect(dT).toBeGreaterThan(13);

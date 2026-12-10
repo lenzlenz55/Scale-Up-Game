@@ -1,12 +1,12 @@
 import { BenchReactor, IX } from '../sim/units/BenchReactor';
 import { PID, OnOff } from '../sim/control/PID';
 import { UPGRADES, reactorParams, upgradeCost, type Owned, type UpgradeId } from './equipment';
-import { makeContract, settle, COSTS, type Contract, type Settlement } from './contracts';
+import { makeContract, settle, ECON, type Contract, type Settlement } from './contracts';
 
 export const SPEEDS = [1, 2, 5, 10, 20, 50];
 const H = 0.05; // s, integration step (sim time)
 const TS = 1.0; // s, controller sample time (sim time)
-const SAVE_KEY = 'scaleup.save.v1';
+const SAVE_KEY = 'scaleup.save.v2';
 
 export interface Controls {
   pump: number; // 0..1
@@ -23,7 +23,7 @@ export interface Controls {
 export interface TrendPoint { t: number; T: number; Th: number; sp: number; out: number; V: number }
 
 export class Game {
-  money = 150;
+  money = ECON.startMoney;
   owned: Owned = {};
   contractsDone = 0;
   bestProfit = 0;
@@ -79,10 +79,12 @@ export class Game {
     while (remaining > 1e-9) {
       const h = Math.min(H, remaining);
       this.control(h);
-      this.reactor.u.pump = this.ctl.pump;
+      this.reactor.u.pump = this.broke ? 0 : this.ctl.pump;
+      const fed0 = this.reactor.x[IX.nFed];
       this.reactor.u.stir = this.owned.stirrer ? this.ctl.stir : 0;
       this.reactor.u.heater = this.output / 100;
       this.reactor.step(this.t, h);
+      this.money -= (this.reactor.x[IX.nFed] - fed0) * ECON.feed; // pay for feed as it is pumped
       this.t += h;
       remaining -= h;
       this.trendTimer += h;
@@ -117,32 +119,36 @@ export class Game {
     if (this.trend.length > 600) this.trend.shift();
   }
 
-  get meetsSpec() {
-    const r = this.reactor;
-    return r.x[IX.nB] >= this.contract.minB && r.purity >= this.contract.minPurity;
-  }
+  /** Out of money: the feed pump stops. */
+  get broke() { return this.money <= 0; }
 
+  get pureEnough() { return this.reactor.purity >= this.contract.minPurity; }
+  get meetsSpec() { return this.reactor.x[IX.nB] >= this.contract.minB && this.pureEnough; }
+
+  /** Sell to the customer. Returns null if there is nothing to sell or it is off spec. */
   sell(): Settlement | null {
     const r = this.reactor;
-    if (r.V_L < 0.01) { this.onEvent?.('Nothing in the flask to sell.', 'info'); return null; }
-    const s = settle(this.contract, r.x[IX.nB], r.purity, r.x[IX.nFed], r.x[IX.Eel]);
-    this.money += s.profit;
+    if (r.V_L < 0.01 || !this.pureEnough) return null;
+    const s = settle(this.contract, r.x[IX.nB], r.x[IX.nFed], r.x[IX.Eel]);
+    this.money += s.revenue - s.powerCost; // feed was paid while pumping
     this.totalEarned += Math.max(0, s.profit);
-    if (s.onSpec) { this.contractsDone++; this.bestProfit = Math.max(this.bestProfit, s.profit); }
+    this.contractsDone++;
+    this.bestProfit = Math.max(this.bestProfit, s.profit);
     this.lastSettlement = s;
     r.drain();
     this.newContract();
-    this.onEvent?.(`${s.onSpec ? 'Batch accepted' : 'Batch off-spec'}: profit €${s.profit.toFixed(0)}. ${s.note}`, s.onSpec ? 'good' : 'bad');
     this.save();
     return s;
   }
 
-  dump() {
+  /** Off-spec batch goes to waste disposal. Returns the total loss on the batch. */
+  dispose(): number {
     const r = this.reactor;
-    const cost = r.x[IX.nFed] * COSTS.feed + r.x[IX.Eel] * COSTS.power;
-    this.money -= cost;
+    const loss = r.x[IX.nFed] * ECON.feed + r.x[IX.Eel] * ECON.power + ECON.disposal;
+    this.money -= r.x[IX.Eel] * ECON.power + ECON.disposal;
     r.drain();
-    this.onEvent?.(`Batch dumped (lost €${cost.toFixed(0)} in feed and power).`, 'bad');
+    this.save();
+    return loss;
   }
 
   newContract() {
@@ -168,7 +174,10 @@ export class Game {
     return true;
   }
 
+  private resetting = false;
+
   save() {
+    if (this.resetting) return; // don't write the old state back while restarting
     const data = { money: this.money, owned: this.owned, contractsDone: this.contractsDone, bestProfit: this.bestProfit, totalEarned: this.totalEarned, story: this.story, shopUnlocked: this.shopUnlocked, savedAt: Date.now() };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch { /* private mode */ }
   }
@@ -193,6 +202,7 @@ export class Game {
   }
 
   reset() {
+    this.resetting = true;
     localStorage.removeItem(SAVE_KEY);
     location.reload();
   }

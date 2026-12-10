@@ -2,9 +2,10 @@ import './style.css';
 import { Game, SPEEDS } from './game/game';
 import { MidiMix, MIX, bindKey, type Binding } from './midi/midimix';
 import { ReactorView } from './ui/reactorView';
-import { UPGRADES, upgradeCost } from './game/equipment';
+import { UPGRADES, upgradeCost, type UpgradeId } from './game/equipment';
 import { IX } from './sim/units/BenchReactor';
-import { CHARACTERS, INTRO, afterSale, workingLine, type Line } from './game/story';
+import { CHARACTERS, INTRO, afterSale, workingLine, offSpecLine, disposedLine, type Line } from './game/story';
+import { drawTrend } from './ui/trend';
 
 const $ = (id: string) => document.getElementById(id)!;
 const eur = (v: number) => `€${v.toLocaleString('en-US', { maximumFractionDigits: v < 100 ? 1 : 0 })}`;
@@ -15,15 +16,15 @@ const view = new ReactorView($('reactor') as HTMLCanvasElement);
 // ---------- dialogue ----------
 /** A line that waits for an answer pauses the simulation. */
 let pending: Line | null = null;
-let onAnswer: (() => void) | null = null;
+let onAnswer: ((i: number) => void) | null = null;
 
-function ask(line: Line, then: () => void) { pending = line; onAnswer = then; renderDialogue(); }
+function ask(line: Line, then: (i: number) => void) { pending = line; onAnswer = then; renderDialogue(); }
 
-function answer() {
-  if (!pending) return;
+function answer(i = 0) {
+  if (!pending || !pending.answers || i >= pending.answers.length) return;
   const cb = onAnswer;
   pending = null; onAnswer = null;
-  cb?.();
+  cb?.(i);
   renderDialogue();
 }
 
@@ -42,15 +43,20 @@ function renderDialogue() {
   el.className = 'dialogue' + (pending ? ' ask' : '');
   el.innerHTML = `<div class="avatar" style="background:${c.color}">${c.initials}</div>
     <div><div class="who"><b>${c.name}</b> · ${c.role}</div><div class="text">${line.text}</div>
-    ${line.answers ? line.answers.map((a) => `<button class="primary" data-answer>${a} <small>(Rec Arm 8 / Space)</small></button>`).join('') : ''}</div>`;
-  el.querySelectorAll('[data-answer]').forEach((b) => b.addEventListener('click', answer));
+    ${line.answers ? line.answers.map((a, i) => `<button class="${i ? '' : 'primary'}" data-answer="${i}">${a} <small>(${i ? 'Mute 8 / D' : 'Rec Arm 8 / Space'})</small></button>`).join(' ') : ''}</div>`;
+  el.querySelectorAll<HTMLElement>('[data-answer]').forEach((b) => b.addEventListener('click', () => answer(Number(b.dataset.answer))));
 }
 
 function sell() {
-  if (pending) { answer(); return; }
+  if (pending) { answer(0); return; }
+  if (game.reactor.V_L < 0.01) return;
+  if (!game.pureEnough) {
+    ask(offSpecLine(game), (i) => { if (i === 1) { const loss = game.dispose(); ask(disposedLine(loss), () => {}); } });
+    return;
+  }
   const s = game.sell();
   if (!s) return;
-  const first = s.onSpec && !game.shopUnlocked;
+  const first = s.profit > 0 && !game.shopUnlocked; // shop opens with the first real money
   ask(afterSale(s, first), () => { if (first) { game.shopUnlocked = true; game.save(); } });
 }
 
@@ -78,6 +84,7 @@ const conts: Cont[] = [
 const changeSpeed = (d: number) => { game.speedIdx = Math.max(0, Math.min(SPEEDS.length - 1, game.speedIdx + d)); };
 const btns: Btn[] = [
   { id: 'sell', name: 'Sell batch', map: 'Rec Arm 8', key: 'Space', bind: MIX.recArm(8), press: sell, led: () => !!pending || game.meetsSpec, unlocked: () => true },
+  { id: 'alt', name: 'Second answer', map: 'Mute 8', key: 'D', bind: MIX.mute(8), press: () => answer(1), led: () => (pending?.answers?.length ?? 0) > 1, unlocked: () => true, hidden: true },
   { id: 'auto', name: 'AUTO / MAN', map: 'Rec Arm 1', key: 'M', bind: MIX.recArm(1), press: () => game.setAuto(!game.ctl.auto), led: () => game.ctl.auto, unlocked: () => game.hasController },
   { id: 'slower', name: 'Slower', map: 'Bank ◀', key: '[', bind: MIX.bankLeft, press: () => changeSpeed(-1), led: () => false, unlocked: () => true, hidden: true },
   { id: 'faster', name: 'Faster', map: 'Bank ▶', key: ']', bind: MIX.bankRight, press: () => changeSpeed(1), led: () => false, unlocked: () => true, hidden: true },
@@ -165,7 +172,10 @@ function renderShop() {
       <button data-buy="${u.id}" ${can ? '' : 'disabled'} class="${can ? 'primary' : ''}">${owned ? 'Owned' : locked ? 'Locked' : eur(cost)}</button>
       <span class="desc">${u.desc}</span><span></span></div>`;
   }).join('');
-  $('shop').querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((el) => el.addEventListener('click', () => game.buy(el.dataset.buy as never)));
+  $('shop').querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((el) => el.addEventListener('click', () => {
+    const id = el.dataset.buy as UpgradeId;
+    if (game.buy(id)) view.celebrate(id);
+  }));
 }
 
 // ---------- render loop ----------
@@ -211,7 +221,23 @@ function updateUi() {
     midi.led(b.bind, on);
   }
   renderShop();
+  drawTrend($('trend') as HTMLCanvasElement, game);
 }
+
+// ---------- title menu ----------
+const menu = $('menu') as HTMLElement;
+$('brand').addEventListener('click', (e) => { if (!menu.contains(e.target as Node)) menu.hidden = !menu.hidden; });
+document.addEventListener('click', (e) => { if (!$('brand').contains(e.target as Node)) menu.hidden = true; });
+const restartBtn = $('mRestart') as HTMLButtonElement;
+restartBtn.addEventListener('click', () => {
+  if (restartBtn.dataset.armed === '1') game.reset();
+  else { restartBtn.dataset.armed = '1'; restartBtn.textContent = 'Sure? Click again to restart'; }
+});
+const DEV_KEY = 'scaleup.dev';
+const devBox = $('mDev') as HTMLInputElement;
+devBox.checked = localStorage.getItem(DEV_KEY) === '1';
+const syncDev = () => { ($('devPanel') as HTMLElement).hidden = !devBox.checked; localStorage.setItem(DEV_KEY, devBox.checked ? '1' : '0'); };
+devBox.addEventListener('change', syncDev); syncDev();
 
 setInterval(() => game.save(), 10000);
 window.addEventListener('beforeunload', () => { game.save(); midi.allLedsOff(); });

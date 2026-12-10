@@ -19,9 +19,9 @@ export function arrhenius(kref: number, Ea: number, Tref: number, T: number): nu
 }
 
 /**
- * Level 1 chemistry: A -> B (desired), A -> C (side product).
- * The side reaction has the higher activation energy, so hotter = faster
- * but less selective. Classic speed vs. purity trade-off.
+ * Level 1 chemistry: consecutive reactions A -> B -> C.
+ * B is the product; above roughly 70 degC the follow-up reaction B -> C takes off
+ * (much higher activation energy) and destroys product. Too cold: A -> B is slow.
  */
 export const CHEM = {
   CA0: 1000, // mol/m3 (1 mol/L) feed concentration of A
@@ -30,7 +30,7 @@ export const CHEM = {
   k1ref: 0.01, // 1/s at 60 degC (half-life ~69 s)
   Ea1: 60e3, // J/mol
   dH1: -60e3, // J/mol (exothermic, adiabatic rise ~14 K at 1 M)
-  k2ref: 3e-4, // 1/s at 60 degC
-  Ea2: 120e3, // J/mol
-  dH2: -40e3, // J/mol
+  k2ref: 2.4e-5, // 1/s at 60 degC for B -> C
+  Ea2: 200e3, // J/mol: x7 faster at 80 degC than at 70 degC
+  dH2: -20e3, // J/mol
 };

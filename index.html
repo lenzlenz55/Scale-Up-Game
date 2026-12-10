@@ -7,7 +7,13 @@
 </head>
 <body>
   <header>
-    <div class="brand">SCALE&nbsp;UP <span>Level 1 · Benchtop lab</span></div>
+    <div class="brand" id="brand" title="Menu">SCALE&nbsp;UP ▾ <span>Level 1 · Benchtop lab</span>
+      <div class="menu" id="menu" hidden>
+        <button id="mRestart">Restart game</button>
+        <label><input type="checkbox" id="mDev" /> Developer mode</label>
+        <div id="devPanel" class="dev" hidden>Level jumps will appear here once there is more than one level.</div>
+      </div>
+    </div>
     <div class="stat"><label>Cash</label><b id="money">€0</b><small id="rate"></small></div>
     <div class="midi" id="midiStatus">MIDI…</div>
   </header>
@@ -15,6 +21,7 @@
     <section class="left">
       <div class="dialogue" id="dialogue"></div>
       <canvas id="reactor"></canvas>
+      <canvas id="trend"></canvas>
       <div id="controls" class="controls"></div>
     </section>
     <section class="right">

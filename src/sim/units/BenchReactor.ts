@@ -2,7 +2,7 @@ import { CHEM, WATER, arrhenius, toK } from '../thermo';
 import { RK4 } from '../ode';
 
 /**
- * Semi-batch benchtop reactor: round-bottom flask in an electric heating mantle,
+ * Semi-batch benchtop reactor (A -> B -> C): round-bottom flask in an electric heating mantle,
  * fed by a pump with a 1 mol/L solution of A at 20 degC.
  *
  * States (SI):
@@ -19,7 +19,7 @@ import { RK4 } from '../ode';
  *
  * Balances:
  *  dV/dt   = F - Fspill - mvap/rho
- *  dni/dt  = F ci,feed + nu_i r V - Fspill ci
+ *  dnA/dt = F cA0 - r1 V,  dnB/dt = (r1 - r2) V,  dnC/dt = r2 V   (minus spill)
  *  (rho cp V + Cg) dT/dt = rho cp F (Tfeed - T) + UAh phi (Th - T) - UAamb (T - Tamb)
  *                          + sum(-dHj) rj V - mvap dHvap
  *  Ch dTh/dt = Q_el - UAh phi (Th - T) - UAair (Th - Tamb)
@@ -100,8 +100,8 @@ export class BenchReactor {
 
     const k1 = arrhenius(CHEM.k1ref, CHEM.Ea1, CHEM.Tref, T);
     const k2 = arrhenius(CHEM.k2ref, CHEM.Ea2, CHEM.Tref, T);
-    const r1 = k1 * cA; // mol/(m3 s)
-    const r2 = k2 * cA;
+    const r1 = k1 * cA; // A -> B, mol/(m3 s)
+    const r2 = k2 * cB; // B -> C
 
     const phi = Math.min(1, V / p.Vwet);
     const UAh = p.UAh * phi * stirFactor(p.hasStirrer, this.u.stir);
@@ -122,8 +122,8 @@ export class BenchReactor {
     }
 
     dx[IX.V] = F - Fspill - mvap / rho;
-    dx[IX.nA] = F * CHEM.CA0 - (r1 + r2) * V - Fspill * cA;
-    dx[IX.nB] = r1 * V - Fspill * cB;
+    dx[IX.nA] = F * CHEM.CA0 - r1 * V - Fspill * cA;
+    dx[IX.nB] = (r1 - r2) * V - Fspill * cB;
     dx[IX.nC] = r2 * V - Fspill * cC;
     dx[IX.T] = Qnet / Cl;
     dx[IX.Th] = (Qel - Qh - p.UAair * (Th - p.Tamb)) / p.Ch;
