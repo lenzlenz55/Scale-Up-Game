@@ -1,4 +1,4 @@
-import type { Game } from './game';
+import { SHOP_AFTER, type Game, type Flask } from './game';
 import type { Settlement } from './contracts';
 import { ECON } from './contracts';
 
@@ -16,46 +16,59 @@ export interface Line { who: keyof typeof CHARACTERS; text: string; answers?: st
 
 const YES = ['Yes, sounds good'];
 const eur = (v: number) => `€${Math.round(v)}`;
-const orderText = (g: Game) => `${g.contract.minB.toFixed(2)} mol of product B at ${(g.contract.minPurity * 100).toFixed(0)} % purity`;
+const orderText = (f: Flask) => `${f.contract.minB.toFixed(2)} mol of product B at ${(f.contract.minPurity * 100).toFixed(0)} % purity`;
 
 /** Opening conversation, shown once. */
 export const INTRO: ((g: Game) => Line)[] = [
   () => ({ who: 'sales', text: 'Hi! Charlie, Sales & Marketing, top seller three quarters running! Huge news: I just sold our VERY first batch!', answers: YES }),
-  (g) => ({ who: 'sales', text: `They want ${orderText(g)} at ${eur(g.contract.price)} a mol. Feed costs ${eur(ECON.feed)} a litre, so that’s pure profit, basically. It is easy peasy: just throw it in the flask, heat it, and we are getting rich in no time!`, answers: YES }),
+  (g) => ({ who: 'sales', text: `They want ${orderText(g.flasks[0])} at ${eur(ECON.price)} a mol. Feed costs ${eur(ECON.feed)} a litre, so that’s pure profit, basically. It is easy peasy: just throw it in the flask, heat it, and we are getting rich in no time!`, answers: YES }),
   () => ({ who: 'sales', text: `I got us a starting budget of ${eur(ECON.startMoney)}. Don’t spend it all on feed, haha! …Seriously though, don’t.`, answers: YES }),
 ];
 
-/** Running commentary while a batch is in progress. */
+/** Running commentary while batches are in progress. Talks about the flask that needs it most. */
 export function workingLine(g: Game): Line {
-  const r = g.reactor;
-  const need = g.contract.minB; // litres of 1 mol/L feed at full conversion
-  if (g.broke && r.V_L < 0.02) return { who: 'sales', text: 'We… are out of money. Completely. I’ll tell the boss it was a market correction. (Open the menu top left to start over.)' };
-  if (g.broke) return { who: 'sales', text: 'The pump stopped! We can’t afford any more feed. Make this batch count!' };
-  if (g.meetsSpec) return { who: 'sales', text: 'THAT is the stuff! Ship it! (Rec Arm 8 or Space)' };
-  if (r.V_L < 0.02) return { who: 'sales', text: `Throw it in the flask! Fader 1 pours the feed. We need ${orderText(g)}.` };
-  if (g.ctl.pump > 0.01) return { who: 'sales', text: `Pour, pour, pour! Every drop costs money, though. The customer only pays for ${g.contract.minB.toFixed(2)} mol, so about ${need.toFixed(2)} L should do it.` };
-  if (r.V_L > need * 1.25) return { who: 'sales', text: 'That’s… more than they ordered. They won’t pay for the extra. Bonus for the customer, I guess? Very generous of us.' };
-  if (r.x[2] + r.x[3] > 0.02 && r.x[3] / (r.x[2] + r.x[3]) > 0.04) return { who: 'sales', text: 'Is it supposed to turn brown? I’m sure brown is fine. Brown is a premium colour.' };
-  if (r.T_C < 35 && g.output < 1) return { who: 'sales', text: 'Now heat it! Knob 1. Hotter is faster, faster is richer!' };
-  if (r.T_C < 45) return { who: 'sales', text: 'Is it cooking? It doesn’t look like it’s cooking. Can we cook it harder?' };
-  return { who: 'sales', text: `Cooking! We need ${orderText(g)}. Is it done yet? How about now?` };
+  const many = g.flasks.length > 1;
+  const name = (f: Flask) => (many ? `Flask ${f.index + 1}: ` : '');
+  if (g.broke && g.flasks.every((f) => f.empty)) return { who: 'sales', text: 'We\u2026 are out of money. Completely. I\u2019ll tell the boss it was a market correction. (Open the menu top left to start over.)' };
+  if (g.broke) return { who: 'sales', text: 'The pumps stopped! We can\u2019t afford any more feed. Make these batches count!' };
+  const ready = g.flasks.find((f) => f.meetsSpec);
+  if (ready) return { who: 'sales', text: `${name(ready)}THAT is the stuff! Ship it! (Rec Arm ${ready.index + 1} or ${ready.index ? ready.index + 1 : 'Space'})` };
+  const lines = g.flasks.map((f) => [f, flaskLine(f)] as const);
+  // prefer the flask that needs a hand (empty or idle), otherwise the first
+  const pick = lines.find(([f]) => f.empty) ?? lines[0];
+  return { who: 'sales', text: name(pick[0]) + pick[1] };
 }
 
-export function afterSale(s: Settlement, first: boolean): Line {
+function flaskLine(f: Flask): string {
+  const r = f.reactor;
+  const need = f.contract.minB; // litres of 1 mol/L feed at full conversion
+  if (f.empty && f.ctl.pump < 0.01) return `Throw it in the flask! Fader ${f.index + 1} pours the feed. We need ${orderText(f)}.`;
+  if (f.ctl.pump > 0.01) return `Pour, pour, pour! Every drop costs money, though. The customer only pays for ${f.contract.minB.toFixed(2)} mol, so about ${need.toFixed(2)} L should do it.`;
+  if (r.V_L > need * 1.25) return 'That\u2019s\u2026 more than they ordered. They won\u2019t pay for the extra. Bonus for the customer, I guess? Very generous of us.';
+  if (r.x[2] + r.x[3] > 0.02 && r.x[3] / (r.x[2] + r.x[3]) > 0.04) return 'Is it supposed to turn brown? I\u2019m sure brown is fine. Brown is a premium colour.';
+  if (r.T_C < 35 && f.output < 1) return `Now heat it! Top knob of strip ${f.index + 1}. Hotter is faster, faster is richer!`;
+  if (r.T_C < 45) return 'Is it cooking? It doesn\u2019t look like it\u2019s cooking. Can we cook it harder?';
+  return `Cooking! We need ${orderText(f)}. Is it done yet? How about now?`;
+}
+
+export function afterSale(s: Settlement, done: number): Line {
   const extra = s.surplus > 0.01 ? ` We made ${s.surplus.toFixed(2)} mol more than they ordered and gave it away for free. Note to self: stop doing that.` : '';
-  if (s.profit < 0) return { who: 'sales', text: `They paid ${eur(s.revenue)}, but the feed cost ${eur(s.feedCost)}. So we… lost ${eur(-s.profit)}? That can’t be right. I’ll check the spreadsheet.${extra}`, answers: YES };
-  if (first) return { who: 'sales', text: `${eur(s.profit)} profit! Told you, easy peasy! I’ve opened the equipment shop for you. Buy something shiny.${extra}`, answers: YES };
+  if (s.profit < 0) return { who: 'sales', text: `They paid ${eur(s.revenue)}, but the feed cost ${eur(s.feedCost)}. So we\u2026 lost ${eur(-s.profit)}? That can\u2019t be right. I\u2019ll check the spreadsheet.${extra}`, answers: YES };
+  if (done === SHOP_AFTER) return { who: 'sales', text: `${eur(s.profit)} profit! Two batches, two happy customers! You know what\u2019s better than one flask? TWO flasks! Twice the batches, twice the money! I\u2019ve opened the equipment shop.${extra}`, answers: YES };
+  if (done === 1) return { who: 'sales', text: `${eur(s.profit)} profit! Told you, easy peasy! One more and we\u2019re ready to expand. I already sold the next one!${extra}`, answers: YES };
   return { who: 'sales', text: `Ka-ching! ${eur(s.profit)} profit.${extra} And I already sold the next one!`, answers: YES };
 }
 
-export function offSpecLine(g: Game): Line {
+export function offSpecLine(f: Flask): Line {
   return {
     who: 'sales',
-    text: `The customer wants ${(g.contract.minPurity * 100).toFixed(0)} % purity and this is ${(g.reactor.purity * 100).toFixed(1)} %. They won’t take it. Can it still get better, or do we pay ${eur(ECON.disposal)} to have it disposed of?`,
+    text: `Flask ${f.index + 1}: the customer wants ${(f.contract.minPurity * 100).toFixed(0)} % purity and this is ${(f.reactor.purity * 100).toFixed(1)} %. They won\u2019t take it. Can it still get better, or do we pay ${eur(ECON.disposal)} to have it disposed of?`,
     answers: ['Keep cooking', `Dispose of it (${eur(ECON.disposal)})`],
   };
 }
 
 export function disposedLine(loss: number): Line {
-  return { who: 'sales', text: `Gone. That batch cost us ${eur(loss)} in total. Let’s never speak of it again. The customer still wants their product, by the way!`, answers: YES };
+  return { who: 'sales', text: `Gone. That batch cost us ${eur(loss)} in total. Let\u2019s never speak of it again. The customer still wants their product, by the way!`, answers: YES };
 }
+
+export const TWIN_LINE: Line = { who: 'sales', text: 'Flask number two! It\u2019s on strip 2 of your mixer: Fader 2 pours, the top knob heats, Rec Arm 2 sells. I already sold a batch for it, obviously.', answers: YES };

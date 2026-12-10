@@ -24,26 +24,30 @@ No controller? Everything works with mouse and keyboard.
 
 ## Level 1 controls
 
-| Action | MIDI Mix | Keyboard |
+Each flask has its own MIDI Mix strip (flask 1 = strip 1, flask 2 = strip 2 once bought).
+
+| Action | MIDI Mix | Keyboard (flask 1 / flask 2) |
 |---|---|---|
-| Feed pump P-101 | Fader 1 | ↑ / ↓ |
-| Heater output (manual) | Knob 1A (top) | → / ← |
-| Temperature setpoint (after thermostat) | Knob 1B | `.` / `,` |
-| Stirrer (after stir plate) | Knob 1C | |
-| PID Kp / Ti / Td (after PID) | Knobs 2A / 2B / 2C | |
-| Heater power on/off (LED = on) | Mute 1 | H |
-| AUTO / MAN (LED = auto) | Rec Arm 1 | M |
-| Acknowledge alarms (LED blinks on new alarm) | Mute 8 | A |
-| Discharge & sell (LED = batch on spec) | Rec Arm 8 | Space |
+| Feed pump | Fader of the strip | ↑ ↓ / W S |
+| Heater output (manual) | Top knob | → ← / D A |
+| Temperature setpoint (after thermostat) | Middle knob | |
+| Stirrer (after stir plate) | Bottom knob | |
+| AUTO / MAN (LED = auto) | Mute | |
+| Sell the flask (LED = on spec) | Rec Arm | Space / 2 |
+| PID Kp / Ti / Td (after PID) | Strip 4 knobs | |
+| Answer Charlie (first / second answer) | Rec Arm 8 / Mute 8 | Space / X |
 | Sim speed down / up | Bank ◀ / ▶ | [ / ] |
 | Pause (LED = paused) | Solo | P |
+
+**Developer mode** (click the SCALE UP title): strips 5-8 become live balance knobs
+(prices, order size, kinetics, heater, pump, heat transfer). "Copy numbers" copies the current set.
 
 If your MIDI Mix uses a non-factory preset, click **learn** next to any control and move the hardware knob/fader.
 
 ## The physics (Level 1)
 
-Semi-batch, well-mixed reactor, A → B (desired) and A → C (side), both first order with Arrhenius
-kinetics. The side reaction has twice the activation energy, so running hotter is faster but less selective.
+Semi-batch, well-mixed reactor with consecutive first-order reactions A → B → C (Arrhenius kinetics).
+B → C has a much higher activation energy, so above ~70 °C it starts destroying product.
 
 * Component balances: dnᵢ/dt = F cᵢ,feed + νᵢ r V − F_spill cᵢ
 * Energy balance (liquid + glass): (ρ c_p V + C_g) dT/dt = ρ c_p F (T_feed − T) + UA_h φ (T_h − T) − UA_amb (T − T_amb) + Σ(−ΔH_j) r_j V − ṁ_vap ΔH_vap
@@ -53,7 +57,7 @@ kinetics. The side reaction has twice the activation energy, so running hotter i
 * Scale-up upgrades keep geometry similar, so heat-transfer areas scale with V^(2/3).
 
 Integrated with fixed-step RK4 (h = 0.05 s). `npm test` checks the model against analytic
-solutions (first-order decay, adiabatic temperature rise, Newton cooling, steady-state energy
+solutions (consecutive A → B → C, adiabatic temperature rise, Newton cooling, steady-state energy
 balance, boiling) and checks that the PID removes offset.
 
 ## Code map

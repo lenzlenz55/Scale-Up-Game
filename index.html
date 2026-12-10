@@ -11,10 +11,11 @@
       <div class="menu" id="menu" hidden>
         <button id="mRestart">Restart game</button>
         <label><input type="checkbox" id="mDev" /> Developer mode</label>
-        <div id="devPanel" class="dev" hidden>Level jumps will appear here once there is more than one level.</div>
+        <div id="devPanel" class="dev" hidden>Balance knobs are on strips 5–8 (card on the right). Level jumps will appear here once there is more than one level.</div>
       </div>
     </div>
     <div class="stat"><label>Cash</label><b id="money">€0</b><small id="rate"></small></div>
+    <button class="nbbtn" id="nbOpen">📓 Lab notebook</button>
     <div class="midi" id="midiStatus">MIDI…</div>
   </header>
   <main>
@@ -25,11 +26,15 @@
       <div id="controls" class="controls"></div>
     </section>
     <section class="right">
-      <div class="card" id="contract"></div>
+      <div class="card orders" id="contract"></div>
+      <div class="card balance" id="balanceCard" hidden><h3>Balance knobs <small>(strips 5–8)</small></h3><div id="balance"></div>
+        <button id="balCopy">Copy numbers</button> <button id="balReset">Reset to defaults</button>
+        <textarea id="balText" readonly></textarea></div>
       <div class="card" id="shopCard" hidden><h3>Equipment shop</h3><div id="shop"></div></div>
     </section>
   </main>
   <footer id="footer"></footer>
+  <div class="modal" id="nb" hidden><div class="sheet"><button class="close" id="nbClose">Close</button><div id="nbBody"></div></div></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ import { toK } from '../sim/thermo';
 
 export type UpgradeId =
   | 'stirrer' | 'mantle600' | 'mantle1200' | 'insulation' | 'pump2'
-  | 'thermostat' | 'pid' | 'flask2' | 'flask5' | 'tech' | 'pilot';
+  | 'thermostat' | 'pid' | 'flask2' | 'flask5' | 'tech' | 'pilot' | 'twin';
 
 export interface Upgrade {
   id: UpgradeId;
@@ -16,12 +16,25 @@ export interface Upgrade {
   requires?: UpgradeId[];
 }
 
+/** Base equipment values; the balance knobs tune these live. */
+export const BASE = {
+  Q: 300, // W heater rating of the starter mantle
+  Fmax: 10e-6, // m3/s starter pump at 100 %
+  UAh: 10, // W/K mantle -> liquid (1 L, fully wetted, unstirred)
+  Ch: 500, // J/K mantle heat capacity
+  UAamb: 1.5, // W/K flask -> room
+  twinCost: 60, // EUR for the second flask
+};
+
 export const UPGRADES: Upgrade[] = [
+  { id: 'twin', name: 'Second flask', cost: 60,
+    desc: 'A second flask + mantle + pump on strip 2 of the MIDI Mix. Twice the orders, twice the hands needed.',
+    lesson: 'Parallel trains: capacity scales with the number of units, so does the work.' },
   { id: 'stirrer', name: 'Magnetic stir plate', cost: 120,
-    desc: 'Unlocks Knob 1C (stirrer). Stirring raises the mantle-to-liquid heat transfer coefficient.',
+    desc: 'Unlocks the bottom knob of each flask strip (stirrer). Stirring raises the mantle-to-liquid heat transfer coefficient.',
     lesson: 'Film coefficient h scales roughly with Re^(2/3), i.e. stirrer speed^(2/3).' },
   { id: 'pump2', name: 'Faster peristaltic pump', cost: 100,
-    desc: 'Doubles max feed rate on Fader 1.',
+    desc: 'Doubles max feed rate.',
     lesson: 'Feed rate sets how fast cold feed (and reactant) accumulates.' },
   { id: 'insulation', name: 'Insulating flask jacket', cost: 150,
     desc: 'Cuts heat loss to the room by two thirds.',
@@ -30,10 +43,10 @@ export const UPGRADES: Upgrade[] = [
     desc: 'Doubles heater power.',
     lesson: 'More duty, same heat-transfer area: the mantle runs hotter.' },
   { id: 'thermostat', name: 'Thermocouple + on/off thermostat', cost: 200,
-    desc: 'Unlocks AUTO mode (Rec Arm 1) and the setpoint knob (Knob 1B). Bang-bang control with 1 K hysteresis.',
+    desc: 'Unlocks AUTO mode (Mute button of each strip) and the setpoint knob (middle knob). Bang-bang control with 1 K hysteresis.',
     lesson: 'On/off control always oscillates; the heater lag makes it overshoot.' },
   { id: 'pid', name: 'PID temperature controller', cost: 600, requires: ['thermostat'],
-    desc: 'Replaces on/off with PID. Knobs 2A/2B/2C tune Kp, Ti, Td.',
+    desc: 'Replaces on/off with PID. Strip 4 knobs tune Kp, Ti, Td.',
     lesson: 'Proportional + integral removes offset; derivative damps the mantle lag.' },
   { id: 'flask2', name: 'Scale up: 2 L flask', cost: 400,
     desc: 'Twice the batch, but heated area only grows with V^(2/3).',
@@ -56,24 +69,25 @@ export type Owned = Partial<Record<UpgradeId, number>>;
 
 export function upgradeCost(u: Upgrade, owned: Owned): number {
   const n = owned[u.id] ?? 0;
-  return Math.round(u.cost * Math.pow(u.costGrowth ?? 1, n));
+  const base = u.id === 'twin' ? BASE.twinCost : u.cost;
+  return Math.round(base * Math.pow(u.costGrowth ?? 1, n));
 }
 
 /** Map owned upgrades to physical parameters (all scale-up logic lives here). */
 export function reactorParams(owned: Owned): ReactorParams {
   const V = owned.flask5 ? 5e-3 : owned.flask2 ? 2e-3 : 1e-3;
   const s = Math.pow(V / 1e-3, 2 / 3); // area scale factor
-  const Q = owned.mantle1200 ? 1200 : owned.mantle600 ? 600 : 300;
+  const Q = BASE.Q * (owned.mantle1200 ? 4 : owned.mantle600 ? 2 : 1);
   return {
     Vmax: V,
     Vwet: 0.3 * V,
-    UAh: 10 * s,
+    UAh: BASE.UAh * s,
     UAair: 1.0 * s,
-    Ch: 500 * s,
+    Ch: BASE.Ch * s,
     Cg: 420 * s,
-    UAamb: (owned.insulation ? 0.5 : 1.5) * s,
+    UAamb: BASE.UAamb * (owned.insulation ? 1 / 3 : 1) * s,
     Qmax: Q,
-    Fmax: (owned.pump2 ? 20e-6 : 10e-6) * Math.max(1, V / 1e-3 / 2),
+    Fmax: BASE.Fmax * (owned.pump2 ? 2 : 1) * Math.max(1, V / 1e-3 / 2),
     hasStirrer: !!owned.stirrer,
     Tamb: toK(20),
   };
